@@ -50,6 +50,51 @@ all text and graphics fit the native 64×32 panel. Proximity appears as a
 screen rather than a separate interrupting alert. Screen toggles and the
 duration are editable in Plugin Manager.
 
+## How to enable simulation mode
+
+Use simulation to test Santa's journey on the physical board or web Board View
+without waiting for Christmas Eve or requiring an internet connection.
+
+1. Open the ULS web configurator and select **Plugin Manager**.
+2. Find **Santa Tracker**, enable it if necessary, and open its settings.
+3. Change the following settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Tracking provider | `simulation` |
+   | Simulated Christmas Eve hour | `14` |
+   | Simulated minute | `0` |
+   | Simulation speed multiplier | `60` |
+   | Seconds per screen | `15` |
+
+4. Save the plugin settings.
+5. Wait for Santa Tracker's next scheduled appearance, or open Board View
+   to inspect the rendered display when its slot becomes active.
+
+The fictional route runs at 60× speed and is labeled **DEMO**. Simulation
+is eligible outside the normal seasonal window on the scheduled-overrides
+host, but does not take exclusive priority outside the configured override
+day. Live sports or scoring alerts can therefore still delay the preview.
+
+### Freeze the simulation at a particular time
+
+Set **Simulation speed multiplier** to `0` and adjust **Simulated Christmas
+Eve hour** and **Simulated minute**. Save the settings. The route position
+stays fixed while enabled information screens continue to rotate. For example,
+hour `14` and minute `0` hold the fictional route at 14:00 UTC on Christmas Eve.
+
+### Return to real tracking
+
+1. Return to Santa Tracker settings in **Plugin Manager**.
+2. Change **Tracking provider** to `norad` and save.
+3. Leave the plugin enabled, with automatic seasonal activation and the
+   priority-day override enabled if you want the Christmas Eve takeover.
+
+Before December 24 the normal Christmas countdown returns. During the
+tracking window the scheduled-overrides host refreshes NORAD data in the
+background. If no valid tracking data is available, the plugin shows
+WAIT DATA rather than silently substituting a simulation.
+
 ## Validation
 
 With ULS core importable as `universal_led`:
