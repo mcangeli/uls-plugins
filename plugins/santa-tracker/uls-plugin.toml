@@ -1,6 +1,6 @@
 id = "santa-tracker"
 name = "Santa Tracker"
-version = "0.1.0"
+version = "0.1.1"
 api_version = 1
 capabilities = ["screen"]
 entry_point = "santa_tracker:SantaTrackerScreen"

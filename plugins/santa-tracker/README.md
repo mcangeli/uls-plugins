@@ -1,4 +1,4 @@
-# Santa Tracker — ULS native plugin (0.1.0)
+# Santa Tracker — ULS native plugin (0.1.1)
 
 A 64×32, dependency-free seasonal screen for Universal LED Scoreboard.
 Independent of and not endorsed by NORAD or Google.
@@ -35,7 +35,7 @@ editable. Disabled plugins cannot take over. You can turn the override off.
   accelerated playback. The local time of day drives replay automatically,
   wrapping after 25 simulated hours. Preview even outside December.
 
-The refresh subprocess is separate from the frame publisher. It polls only
+The refresh subprocess is separate from the frame publisher. It polls tracking data only
 December 24–25, validates bounded responses, writes its snapshot atomically,
 and retains the last good route if a provider fails. After 10 minutes without
 refresh, the screen freezes at the cached observation time and marks it
@@ -44,11 +44,41 @@ silently substituted. Dates and timestamps from previous years are rejected.
 
 Screen rotation includes last reported location, next stop, gift count,
 schematic world map, and optional distance/ETA/proximity near home (configure
-latitude, longitude, and radius explicitly). Live NORAD proximity uses an approximate sampled Santa position. ETA refers to the next published
+a US ZIP code or latitude/longitude, and radius explicitly). Live NORAD proximity uses an approximate sampled Santa position. ETA refers to the next published
 route stop with known coordinates within the radius, not an exact home delivery. Long names scroll;
 all text and graphics fit the native 64×32 panel. Proximity appears as a
 screen rather than a separate interrupting alert. Screen toggles and the
 duration are editable in Plugin Manager.
+
+## Configure home location by ZIP code (v0.1.1)
+
+In **Plugin Manager → Santa Tracker → Settings**:
+
+1. Enable **Enable home location**.
+2. Enter your US ZIP code in **Home ZIP code (US)** (five digits or ZIP+4).
+3. Save the settings. Leave the manual latitude and longitude fields alone.
+4. Enable **Distance from home**, **Estimated arrival near home**, and
+   **Proximity screen** as desired.
+
+The background worker resolves the ZIP through
+[Zippopotam.us](https://zippopotam.us/) and caches approximate postal-area
+coordinates locally. Only the five-digit ZIP is sent to that service, not
+your manual coordinates. A successful lookup is reused on subsequent
+refreshes; a changed ZIP must resolve before home-based screens use it.
+The lookup works in simulation too, while the plugin is enabled and eligible.
+Usually allow up to the configured Tracking data refresh interval (60 seconds
+by default), plus the host's settings discovery time. If the lookup is
+unavailable, the home ZIP screen shows RETRY and the lookup retries after
+ten minutes. A malformed or unrecognized ZIP shows CHECK ZIP. Other tracker
+screens continue normally. Home distances/ETAs are estimates relative to the
+postal area, not an exact address.
+
+To use manual coordinates instead, clear **Home ZIP code (US)**; existing
+latitude and longitude settings remain intact. The ZIP lookup requires the
+scheduled-overrides host background worker and internet access for the initial
+lookup; rendering and subsequent cached ZIP use are offline.
+
+Postal-area data: [GeoNames](https://www.geonames.org/) via Zippopotam.us.
 
 ## How to enable simulation mode
 

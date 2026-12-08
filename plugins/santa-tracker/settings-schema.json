@@ -145,19 +145,27 @@
       "default": false,
       "label": "Enable home location"
     },
+    "home_zip": {
+      "type": "string",
+      "default": "",
+      "label": "Home ZIP code (US)",
+      "description": "Enter a 5-digit ZIP or ZIP+4. If set, the board looks up approximate coordinates automatically; leave blank to use manual latitude and longitude."
+    },
     "home_latitude": {
       "type": "number",
       "default": 0,
       "label": "Home latitude",
       "min": -90,
-      "max": 90
+      "max": 90,
+      "description": "Manual fallback only when Home ZIP code is blank."
     },
     "home_longitude": {
       "type": "number",
       "default": 0,
       "label": "Home longitude",
       "min": -180,
-      "max": 180
+      "max": 180,
+      "description": "Manual fallback only when Home ZIP code is blank."
     },
     "distance_unit": {
       "type": "string",

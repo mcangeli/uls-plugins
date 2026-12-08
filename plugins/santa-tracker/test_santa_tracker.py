@@ -118,3 +118,70 @@ class NoradCZMLTests(unittest.TestCase):
         for status in ['notstarted','preparing','stopped']:
             route = [{'id':'route','status':[{'interval':self.interval,'string':status}]}]
             self.assertEqual(santa.parse_norad(route,self.now)['status'],status)
+
+class HomeZipTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.cache = Path(directory.name)/'tracker.json'
+        self.screen = santa.SantaTrackerScreen()
+        self.screen.configure_runtime({'timezone':'UTC', 'cache_path':str(self.cache)})
+        self.screen.configure({'provider':'simulation','simulation_speed':0,'home_enabled':True,
+                               'home_zip':'02108','home_latitude':1,'home_longitude':2})
+
+    def test_zip_normalization(self):
+        self.assertEqual(santa.normalize_zip(' 02108-1234 '), '02108')
+        for bad in ['1234','123456','12345/path','12345-abc1','１２３４５','',None]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                santa.normalize_zip(bad)
+
+    def test_refresh_resolves_once_in_simulation(self):
+        self.assertIsNone(self.screen.home_coordinates())
+        with patch.object(santa,'lookup_zip',return_value=(42.36,-71.06)) as lookup:
+            self.screen.refresh()
+            self.screen.refresh()
+            lookup.assert_called_once_with('02108')
+        self.assertEqual(self.screen.home_coordinates(), (42.36,-71.06))
+        with patch.object(santa,'lookup_zip',side_effect=AssertionError('network in render')):
+            frames = [self.screen.render(date(7).replace(second=i)) for i in range(60)]
+            self.assertTrue(all(len(frame.ppm())==6157 for frame in frames))
+
+    def test_changed_invalid_or_disabled_zip_never_uses_previous_coords(self):
+        with patch.object(santa,'lookup_zip',return_value=(42.36,-71.06)):
+            self.screen.refresh_home()
+        self.screen.settings['home_zip']='90210'
+        self.assertIsNone(self.screen.home_coordinates())
+        self.screen.settings['home_zip']='invalid'
+        self.assertIsNone(self.screen.home_coordinates())
+        self.assertEqual(self.screen.home_zip_status(),'CHECK ZIP')
+        with patch.object(santa,'lookup_zip') as lookup:
+            self.screen.refresh_home()
+            lookup.assert_not_called()
+        self.screen.settings['home_zip']=''
+        self.assertEqual(self.screen.home_coordinates(),(1,2))
+        self.screen.settings['home_enabled']=False
+        self.assertIsNone(self.screen.home_coordinates())
+
+    def test_retry_on_network_failure_is_bounded(self):
+        with patch.object(santa,'lookup_zip',side_effect=OSError('offline')) as lookup:
+            self.screen.refresh_home()
+            self.screen.refresh_home()
+            lookup.assert_called_once_with('02108')
+        self.assertIsNone(self.screen.home_coordinates())
+        self.assertEqual(self.screen.home_zip_status(),'RETRY')
+
+    def test_no_network_when_disabled_or_manual(self):
+        with patch.object(santa,'lookup_zip') as lookup:
+            self.screen.settings['home_enabled']=False
+            self.screen.refresh_home()
+            self.screen.settings.update(home_enabled=True,home_zip='')
+            self.screen.refresh_home()
+            lookup.assert_not_called()
+
+    def test_schema_preserves_old_coordinates(self):
+        from universal_led.plugin_settings_schema import load_settings_schema, validated_settings
+        values = validated_settings(load_settings_schema(Path(__file__).parent),
+                                    {'home_enabled':True,'home_latitude':42,'home_longitude':-71})
+        self.assertEqual(values['home_zip'],'')
+        self.assertEqual(values['home_latitude'],42)
+        self.assertEqual(values['home_longitude'],-71)

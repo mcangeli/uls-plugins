@@ -11,6 +11,7 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from zoneinfo import ZoneInfo
 
@@ -25,6 +26,8 @@ NORAD = 'https://route.noradsanta.org/Santa.js'
 GOOGLE = 'https://storage.googleapis.com/santa/route-v1/santa_en.json'
 MAX_BYTES = 4 * 1024 * 1024
 MAX_AGE = 600
+ZIP_API = 'https://api.zippopotam.us/us/'
+ZIP_CACHE_BYTES = 8192
 DEMO = [
     (0, 'North Pole', 'Arctic', 84.6, 168, 0),
     (2, 'Auckland', 'New Zealand', -36.85, 174.76, 120000000),
@@ -71,6 +74,53 @@ def fetch_bytes(url, source):
 
 def fetch_route(url, source):
     return json.loads(fetch_bytes(url, source))
+
+
+
+def normalize_zip(value):
+    """US postal codes are strings: preserve leading zeroes and trim ZIP+4."""
+    if not isinstance(value, str):
+        raise ValueError('ZIP must be a string')
+    match = re.fullmatch(r'([0-9]{5})(?:-[0-9]{4})?', value.strip())
+    if not match:
+        raise ValueError('Invalid US ZIP code')
+    return match.group(1)
+
+
+def valid_coordinates(lat, lon):
+    if isinstance(lat, bool) or isinstance(lon, bool):
+        raise ValueError('Invalid coordinates')
+    lat, lon = float(lat), float(lon)
+    if not -90 <= lat <= 90 or not -180 <= lon <= 180:
+        raise ValueError('Invalid coordinates')
+    return lat, lon
+
+
+def lookup_zip(zip_code):
+    """Resolve only a validated ZIP using the public US postal-code endpoint."""
+    zip_code = normalize_zip(zip_code)
+    request = Request(ZIP_API + zip_code, headers={'User-Agent': 'ULS-Santa-Tracker/0.1.1'})
+    with build_opener(NoRedirect()).open(request, timeout=5) as response:
+        raw = response.read(65537)
+    if len(raw) > 65536:
+        raise ValueError('Oversize ZIP response')
+    payload = json.loads(raw)
+    if payload.get('country abbreviation') != 'US' or payload.get('post code') != zip_code:
+        raise ValueError('Mismatched ZIP response')
+    place = payload['places'][0]
+    return valid_coordinates(place['latitude'], place['longitude'])
+
+
+def write_json_cache(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            json.dump(value, f)
+            f.flush()
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def jsonp(raw, callback):
@@ -337,8 +387,74 @@ class SantaTrackerScreen:
         self.zone = ZoneInfo(context.get('timezone', 'UTC'))
         self.cache = Path(context['cache_path'])
 
+    def home_zip_snapshot(self, zip_code):
+        if self.cache is None:
+            return {}
+        try:
+            path = self.cache.with_suffix('.home.json')
+            if path.is_symlink() or path.stat().st_size > ZIP_CACHE_BYTES:
+                return {}
+            snap = json.loads(path.read_text())
+            if isinstance(snap, dict) and snap.get('zip') == zip_code:
+                return snap
+        except (OSError, ValueError, TypeError):
+            pass
+        return {}
+
+    def home_coordinates(self):
+        """Never use old ZIP coordinates or perform network I/O while rendering."""
+        if not self.settings.get('home_enabled', False):
+            return None
+        raw_zip = self.settings.get('home_zip', '')
+        try:
+            if not raw_zip.strip():
+                return valid_coordinates(self.settings.get('home_latitude', 0),
+                                         self.settings.get('home_longitude', 0))
+            snap = self.home_zip_snapshot(normalize_zip(raw_zip))
+            return valid_coordinates(snap['lat'], snap['lon'])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+
+    def home_zip_status(self):
+        try:
+            zip_code = normalize_zip(self.settings.get('home_zip', ''))
+        except ValueError:
+            return 'CHECK ZIP'
+        status = self.home_zip_snapshot(zip_code).get('status')
+        return {'not_found':'CHECK ZIP', 'unavailable':'RETRY'}.get(status, 'LOOKUP')
+
+    def refresh_home(self):
+        """Resolve a newly configured ZIP once, independently of tracker mode/date."""
+        if self.cache is None or not self.settings.get('home_enabled', False):
+            return
+        try:
+            raw_zip = self.settings.get('home_zip', '')
+            if not raw_zip.strip():
+                return
+            zip_code = normalize_zip(raw_zip)
+        except (ValueError, AttributeError):
+            return
+        if self.home_coordinates() is not None:
+            return
+        snap = self.home_zip_snapshot(zip_code)
+        if isinstance(snap.get('retry_after'), (int, float)) and time.time() < snap['retry_after']:
+            return
+        try:
+            lat, lon = lookup_zip(zip_code)
+            result = {'zip': zip_code, 'lat': lat, 'lon': lon}
+        except HTTPError as exc:
+            result = {'zip': zip_code, 'status': 'not_found' if exc.code == 404 else 'unavailable',
+                      'retry_after': time.time() + 600}
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+            result = {'zip': zip_code, 'status': 'unavailable', 'retry_after': time.time() + 600}
+        try:
+            write_json_cache(self.cache.with_suffix('.home.json'), result)
+        except OSError:
+            pass
+
     def refresh(self):
         """Only called by the independent host poller. Atomic last-good cache."""
+        self.refresh_home()
         now = datetime.now(self.zone)
         if not (now.month == 12 and 24 <= now.day <= 25) or self.cache is None:
             return
@@ -360,16 +476,8 @@ class SantaTrackerScreen:
                 else:
                     payload = fetch_route(url, source)
                     data = {'rows':parse_route(payload, now.year)}
-                self.cache.parent.mkdir(parents=True, exist_ok=True)
-                with tempfile.NamedTemporaryFile('w', dir=self.cache.parent, delete=False) as f:
-                    tmp = Path(f.name)
-                    try:
-                        json.dump(dict(source=source, url=url, fetched=time.time(), year=now.year,
-                                       **data), f)
-                        f.flush()
-                        os.replace(tmp, self.cache)
-                    finally:
-                        tmp.unlink(missing_ok=True)
+                write_json_cache(self.cache, dict(source=source, url=url, fetched=time.time(),
+                                                  year=now.year, **data))
                 return
             except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError, StopIteration):
                 continue
@@ -460,8 +568,12 @@ class SantaTrackerScreen:
             screens.append(('GIFTS', compact(last['gifts']), 'DELIVERED'))
         if opts.get('show_map', True) and 'lat' in last and 'lon' in last:
             screens.append(('MAP', '', ''))
-        if opts.get('home_enabled', False) and 'lat' in last and 'lon' in last:
-            lat, lon = opts.get('home_latitude', 0), opts.get('home_longitude', 0)
+        home = self.home_coordinates()
+        if (home is None and opts.get('home_enabled', False) and opts.get('home_zip', '').strip()
+                and any(opts.get(k, True) for k in ('show_distance','show_alerts','show_arrival'))):
+            screens.append(('HOME ZIP', self.home_zip_status(), 'NO COORDS'))
+        if home is not None and 'lat' in last and 'lon' in last:
+            lat, lon = home
             km = distance(lat, lon, last)
             unit = opts.get('distance_unit', 'mi')
             if opts.get('show_distance', True):
