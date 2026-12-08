@@ -5,12 +5,9 @@ Independent of and not endorsed by NORAD or Google.
 
 ## Installation and scheduling
 
-Use Plugin Manager → Review GitHub plugin → install the
-`https://github.com/mcangeli/uls-plugins/tree/feature/santa-tracker/plugins/santa-tracker`
-development URL. Enable the plugin explicitly. The **scheduled-overrides host
-candidate** is required for calendar scheduling, exclusive priority, and the
-background provider refresh. Older hosts can render the countdown/demo but
-cannot take over during live sports or refresh the data.
+In ULS Core **v0.9.7 or newer**, open Plugin Manager → Available plugins, refresh the catalog if needed, and review/install **Santa Tracker**. Alternatively use the official plugin URL:
+`https://github.com/mcangeli/uls-plugins/tree/main/plugins/santa-tracker`.
+Enable the plugin explicitly. Core v0.9.6 introduced calendar scheduling, exclusive priority and background provider refresh; v0.9.7 fixes idle-rotation fairness and includes the grouped settings editor. Older cores cannot provide the full tracking and scheduling behavior.
 
 Defaults use the board timezone: December 1–23 countdown, December 24 exclusive
 override (including live sports and score alerts), December 25 normal rotation,
@@ -117,9 +114,7 @@ window. Save and allow approximately five seconds for settings discovery.
 
 The Dashboard rotation priority should report **Scheduled plugin override**.
 If it does not, check that the plugin is enabled, settings were saved, and
-the core is running the scheduled-overrides candidate. For idle rotation,
-set **Show after N other pages** to 1 and check Dashboard rotation sources
-for `plugin:santa-tracker` and its last-displayed timestamp or any retry/error.
+the core is running v0.9.7 or newer. For idle rotation, use a preferred spacing of 1 or 3 pages (under Display & rotation) and check the settings status or Dashboard rotation sources for `plugin:santa-tracker` and its last-displayed timestamp or any retry/error.
 
 After testing, restore the active window (December 1–25), the priority day
 to 24, and the provider to `norad`.
@@ -151,8 +146,7 @@ With ULS core importable as `universal_led`:
 PYTHONPATH=/path/to/uls python -m unittest discover -s plugins/santa-tracker -p 'test_*.py'
 ```
 
-Physical Pi 3/Pi 5 rendering and Christmas Eve live feed verification remain release
-gates. No network calls are made by the tests.
+The Pi 3 operator verified simulation, scheduled override rendering, and restored idle plugin rotation with ULS Core v0.9.7. The real Christmas Eve live feed and Pi 5 rendering have not yet been verified. No network calls are made by the tests.
 
 Historical route schema reference: https://gist.github.com/daniellevass/c160e778967d0dd7799e
 Historical Google endpoint reference: https://blog.senx.io/santa-asset-tracking-and-delivery-service/
