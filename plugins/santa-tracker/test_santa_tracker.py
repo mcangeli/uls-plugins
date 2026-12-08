@@ -81,3 +81,40 @@ class SantaTests(unittest.TestCase):
         self.assertEqual(manifest.plugin_id,'santa-tracker')
         self.assertEqual(settings['override_day'],24)
         self.assertTrue(settings['override_enabled'])
+
+class NoradCZMLTests(unittest.TestCase):
+    def setUp(self):
+        self.start = '2026-12-24T11:00:00Z'
+        self.stop = '2026-12-24T12:00:00Z'
+        self.interval = self.start + '/' + self.stop
+        self.now = santa.iso_stamp(self.start) + 1800
+        self.root = [{'id':'document','document':[{'interval':self.interval, 'string':'sample.js'}]}]
+        self.route = [{'id':'route','status':[{'interval':self.interval,'string':'flying'}],
+                       'previous':[{'interval':self.interval,'string':'Tokyo, Japan'}],
+                       'next':[{'interval':self.interval,'string':'Seoul, Korea'}],
+                       'presents':[{'interval':self.interval,'epoch':self.start,'number':[0,0,3600,1000]}],
+                       'remainingTime':[{'interval':self.interval,'epoch':self.start,'number':[0,3600,3600,0]}]},
+                      {'id':'Santa','position':{'cartographicDegrees':[139,35,1000]}},
+                      {'id':'1','name':'Seoul, Korea','position':{'cartographicDegrees':[127,37,0]}}]
+
+    def test_official_index_selects_current_segment(self):
+        def get(url, source):
+            self.assertEqual(source,'norad')
+            if url == santa.NORAD:
+                return ('addRootCZMLData('+json.dumps(self.root)+');').encode()
+            self.assertEqual(url,'https://route.noradsanta.org/sample.js')
+            return ('addCZMLData('+json.dumps(self.route)+');').encode()
+        snap = santa.fetch_norad(self.now, get)
+        self.assertEqual(snap['last']['city'],'Tokyo')
+        self.assertEqual(snap['last']['gifts'],500)
+        self.assertEqual(snap['upcoming']['arrival'],self.now+1800)
+        self.assertEqual(snap['last']['lat'],35)
+
+    def test_jsonp_rejects_code(self):
+        with self.assertRaises(ValueError):
+            santa.jsonp(b'addCZMLData([]);alert(1)', 'addCZMLData')
+
+    def test_prelaunch_and_complete(self):
+        for status in ['notstarted','preparing','stopped']:
+            route = [{'id':'route','status':[{'interval':self.interval,'string':status}]}]
+            self.assertEqual(santa.parse_norad(route,self.now)['status'],status)

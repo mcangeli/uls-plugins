@@ -19,12 +19,15 @@ editable. Disabled plugins cannot take over. You can turn the override off.
 
 ## Providers and preview
 
-- **NORAD (preferred):** configure a verified HTTPS route JSON URL on
-  `noradsanta.org` or its subdomains. The 2026 URL has not been verified.
-  No official public API or reuse terms have been confirmed. Do not enter an
-  unauthorised or private endpoint.
+- **NORAD (preferred):** uses the current official map's public CZML index at
+  `https://route.noradsanta.org/Santa.js`. The 2026 index and pre-launch segment
+  were verified on December 7 (local time). Only the current time segment is
+  loaded; JSONP is parsed as data, never executed. A custom HTTPS JSON route
+  URL on `noradsanta.org` is optional. This is an unofficial integration, not a
+  documented or guaranteed API. Live Christmas Eve availability and reuse
+  terms remain unconfirmed.
 - **Google:** optional fallback to the historically documented public route
-  endpoint. It is unverified for the current year and will only accept
+  endpoint. On December 7 the old endpoint still returned a 2017 route; it will only accept
   correctly timestamped current-Christmas route data. Never relabel Google as
   NORAD.
 - **Simulation:** fictional, locally generated route with unmistakable DEMO
@@ -41,8 +44,8 @@ silently substituted. Dates and timestamps from previous years are rejected.
 
 Screen rotation includes last reported location, next stop, gift count,
 schematic world map, and optional distance/ETA/proximity near home (configure
-latitude, longitude, and radius explicitly). ETA refers to the next published
-route stop within the radius, not an exact home delivery. Long names scroll;
+latitude, longitude, and radius explicitly). Live NORAD proximity uses an approximate sampled Santa position. ETA refers to the next published
+route stop with known coordinates within the radius, not an exact home delivery. Long names scroll;
 all text and graphics fit the native 64×32 panel. Proximity appears as a
 screen rather than a separate interrupting alert. Screen toggles and the
 duration are editable in Plugin Manager.
@@ -55,7 +58,7 @@ With ULS core importable as `universal_led`:
 PYTHONPATH=/path/to/uls python -m unittest discover -s plugins/santa-tracker -p 'test_*.py'
 ```
 
-Physical Pi 3/Pi 5 rendering and real 2026 feed verification remain release
+Physical Pi 3/Pi 5 rendering and Christmas Eve live feed verification remain release
 gates. No network calls are made by the tests.
 
 Historical route schema reference: https://gist.github.com/daniellevass/c160e778967d0dd7799e

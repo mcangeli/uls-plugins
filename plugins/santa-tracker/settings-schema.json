@@ -65,8 +65,8 @@
     "norad_url": {
       "type": "string",
       "default": "",
-      "label": "Verified NORAD route URL (HTTPS)",
-      "description": "Leave empty until a current official data URL is confirmed."
+      "label": "Optional custom NORAD route URL",
+      "description": "Leave empty to use the official public CZML route index. Custom URL must be HTTPS on noradsanta.org and use the supported JSON route schema."
     },
     "google_fallback": {
       "type": "boolean",

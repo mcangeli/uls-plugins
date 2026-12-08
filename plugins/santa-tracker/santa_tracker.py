@@ -1,4 +1,7 @@
 """Native 64x32 seasonal tracker. Rendering is offline; refresh is host scheduled."""
+import gzip
+import io
+import re
 import json
 import math
 import os
@@ -18,6 +21,7 @@ GREEN = (62, 220, 103)
 GOLD = (250, 196, 60)
 WHITE = (228, 235, 245)
 BLUE = (70, 155, 220)
+NORAD = 'https://route.noradsanta.org/Santa.js'
 GOOGLE = 'https://storage.googleapis.com/santa/route-v1/santa_en.json'
 MAX_BYTES = 4 * 1024 * 1024
 MAX_AGE = 600
@@ -49,7 +53,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def fetch_route(url, source):
+def fetch_bytes(url, source):
     if not allowed_url(url, source):
         raise ValueError('Unverified provider host')
     request = Request(url, headers={'User-Agent': 'ULS-Santa-Tracker/0.1'})
@@ -57,7 +61,149 @@ def fetch_route(url, source):
         raw = response.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError('Oversize route')
-    return json.loads(raw)
+    if raw.startswith(b'\x1f\x8b'):
+        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as compressed:
+            raw = compressed.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            raise ValueError('Oversize decompressed route')
+    return raw
+
+
+def fetch_route(url, source):
+    return json.loads(fetch_bytes(url, source))
+
+
+def jsonp(raw, callback):
+    # JSONP is parsed as data, never executed.
+    text = raw.decode('utf-8').strip()
+    match = re.fullmatch(re.escape(callback) + r'\s*\((.*)\)\s*;?', text, re.S)
+    if not match:
+        raise ValueError('Unexpected CZML callback')
+    packets = json.loads(match.group(1))
+    if not isinstance(packets, list) or len(packets) > 10000:
+        raise ValueError('Invalid CZML packet list')
+    return packets
+
+
+def iso_stamp(value):
+    if value.startswith('0000-'):
+        return -float('inf')
+    if value.startswith('9999-'):
+        return float('inf')
+    return datetime.fromisoformat(value.replace('Z', '+00:00')).timestamp()
+
+
+def interval_at(values, now):
+    for value in reversed(values or []):
+        a, b = value['interval'].split('/')
+        if iso_stamp(a) <= now < iso_stamp(b):
+            return value
+    return {}
+
+
+def czml_value(values, key, now):
+    entry = interval_at(values, now)
+    value = entry.get(key)
+    if key == 'number' and isinstance(value, list):
+        elapsed = now - iso_stamp(entry['epoch'])
+        samples = list(zip(value[::2], value[1::2]))
+        for (t, v), (t2, v2) in zip(samples, samples[1:]):
+            if t <= elapsed <= t2 and t2 > t:
+                return max(0, round(v + (v2-v)*(elapsed-t)/(t2-t)))
+        if samples and elapsed == samples[-1][0]:
+            return round(samples[-1][1])
+        return None
+    return value
+
+
+def position_at(packet, now):
+    """Approximate lat/lon from the public sampled ECEF position."""
+    positions = packet.get('position', {})
+    if isinstance(positions, list):
+        positions = interval_at(positions, now)
+    cart = positions.get('cartographicDegrees')
+    if isinstance(cart, list) and len(cart) == 3:
+        lon, lat, _ = cart
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            return lat, lon
+    values = positions.get('cartesianVelocity') or positions.get('cartesian')
+    if not isinstance(values, list):
+        return None
+    stride = 7 if 'cartesianVelocity' in positions else 4
+    if len(values) == 3:
+        xyz = values
+    else:
+        elapsed = now - iso_stamp(positions['epoch'])
+        samples = [values[i:i+stride] for i in range(0, len(values), stride)]
+        xyz = None
+        for a, b in zip(samples, samples[1:]):
+            if a[0] <= elapsed <= b[0] and b[0] > a[0]:
+                fraction = (elapsed-a[0])/(b[0]-a[0])
+                xyz = [a[i]+(b[i]-a[i])*fraction for i in (1,2,3)]
+                break
+        if xyz is None:
+            return None
+    x,y,z = xyz
+    if not all(math.isfinite(v) for v in xyz) or math.hypot(math.hypot(x,y),z) < 1000000:
+        return None
+    return math.degrees(math.atan2(z, math.hypot(x,y))), math.degrees(math.atan2(y,x))
+
+
+def split_place(name):
+    if not isinstance(name, str) or not name.strip():
+        return None
+    city, _, region = name.partition(',')
+    return dict(city=city.strip()[:150], region=region.strip()[:150])
+
+
+def parse_norad(packets, now):
+    route = next(p for p in packets if p.get('id') == 'route')
+    status = czml_value(route.get('status'), 'string', now)
+    if status not in ('notstarted','preparing','flying','delivering','stopped','finished','complete','completed'):
+        raise ValueError('Unknown NORAD status')
+    last = split_place(czml_value(route.get('previous'), 'string', now))
+    upcoming = split_place(czml_value(route.get('next'), 'string', now))
+    gifts = czml_value(route.get('presents'), 'number', now)
+    remaining = czml_value(route.get('remainingTime'), 'number', now)
+    santa = next((p for p in packets if p.get('id') == 'Santa'), {})
+    try:
+        pos = position_at(santa, now)
+    except (KeyError, TypeError, ValueError, IndexError):
+        pos = None
+    if last is None and status in ('stopped','finished','complete','completed'):
+        last = {'city':'North Pole','region':'Arctic'}
+    if last is None and status in ('flying','delivering'):
+        last = {'city':'In Flight','region':''}
+    if last is not None:
+        last['gifts'] = gifts if type(gifts) is int and gifts >= 0 else None
+        if pos:
+            last['lat'],last['lon'] = pos
+    if upcoming and type(remaining) is int and remaining >= 0:
+        upcoming['arrival'] = now + remaining
+        # Only estimate nearby arrival when the feed actually identifies the
+        # destination coordinates, not by guessing from its name.
+        label = next((p for p in packets if p.get('name') == ', '.join(filter(None,[upcoming['city'],upcoming['region']]))), None)
+        if label:
+            try:
+                coord = position_at(label, now)
+                if coord:
+                    upcoming['lat'],upcoming['lon'] = coord
+            except (KeyError, TypeError, ValueError, IndexError):
+                pass
+    return {'status':status, 'last':last, 'upcoming':upcoming}
+
+
+def fetch_norad(now, fetch=fetch_bytes):
+    root = jsonp(fetch(NORAD, 'norad'), 'addRootCZMLData')
+    index = next(p['document'] for p in root if p.get('id') == 'document' and 'document' in p)
+    # Reject obsolete indexes; the official root has current-year intervals.
+    year = datetime.fromtimestamp(now, timezone.utc).year
+    if not any(str(year)+'-12-24' in v.get('interval','') for v in index):
+        raise ValueError('NORAD route is not from current Christmas')
+    name = interval_at(index, now).get('string')
+    if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_-]+\.js', name):
+        raise ValueError('Invalid NORAD segment')
+    return parse_norad(jsonp(fetch('https://route.noradsanta.org/'+name,'norad'), 'addCZMLData'), now)
 
 
 def parse_route(payload, year):
@@ -201,28 +347,31 @@ class SantaTrackerScreen:
             return
         choices = []
         if provider == 'norad':
-            if self.settings.get('norad_url'):
-                choices.append(('norad', self.settings['norad_url']))
+            choices.append(('norad', self.settings.get('norad_url') or NORAD))
             if self.settings.get('google_fallback', True):
                 choices.append(('google', GOOGLE))
         elif provider == 'google':
             choices.append(('google', GOOGLE))
         for source, url in choices:
             try:
-                payload = fetch_route(url, source)
-                rows = parse_route(payload, now.year)
+                if source == 'norad' and url == NORAD:
+                    live = fetch_norad(now.timestamp())
+                    data = {'live':live}
+                else:
+                    payload = fetch_route(url, source)
+                    data = {'rows':parse_route(payload, now.year)}
                 self.cache.parent.mkdir(parents=True, exist_ok=True)
                 with tempfile.NamedTemporaryFile('w', dir=self.cache.parent, delete=False) as f:
                     tmp = Path(f.name)
                     try:
                         json.dump(dict(source=source, url=url, fetched=time.time(), year=now.year,
-                                       rows=rows), f)
+                                       **data), f)
                         f.flush()
                         os.replace(tmp, self.cache)
                     finally:
                         tmp.unlink(missing_ok=True)
                 return
-            except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError):
+            except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError, StopIteration):
                 continue
 
     def snapshot(self, now):
@@ -237,7 +386,7 @@ class SantaTrackerScreen:
             provider = self.settings.get('provider', 'norad')
             source = snap['source']
             if source == 'norad':
-                if provider != 'norad' or snap['url'] != self.settings.get('norad_url'):
+                if provider != 'norad' or snap['url'] != (self.settings.get('norad_url') or NORAD):
                     return None
             elif source == 'google':
                 if provider != 'google' and not (provider == 'norad' and self.settings.get('google_fallback', True)):
@@ -281,7 +430,7 @@ class SantaTrackerScreen:
             snap = self.snapshot(now)
             if snap is None:
                 return self.message('SANTA', 'TRACKER', 'WAIT DATA')
-            rows = snap['rows']
+            rows = snap.get('rows', [])
             age = now.timestamp()-snap['fetched']
             if age > MAX_AGE:
                 timestamp = snap['fetched']
@@ -289,8 +438,15 @@ class SantaTrackerScreen:
             else:
                 timestamp = now.timestamp()
                 source = snap['source'].upper()
-        last, upcoming, complete = route_state(rows, timestamp)
-        if last is None or (last is rows[0] and timestamp < last['departure']):
+        if not demo and 'live' in snap:
+            live = snap['live']
+            if live['status'] in ('notstarted','preparing'):
+                return self.message(source, 'SANTA', 'PREPARING')
+            last, upcoming = live['last'], live['upcoming']
+            complete = live['status'] in ('stopped','finished','complete','completed')
+        else:
+            last, upcoming, complete = route_state(rows, timestamp)
+        if last is None or (rows and last is rows[0] and timestamp < last['departure']):
             return self.message(source, 'SANTA', 'PREPARING')
         if complete and opts.get('show_complete', True):
             if int(now.timestamp())//seconds % 2 or last.get('gifts') is None or not opts.get('show_gifts', True):
@@ -302,9 +458,9 @@ class SantaTrackerScreen:
             screens.append(('NEXT STOP', upcoming['city'], upcoming['region']))
         if last.get('gifts') is not None and opts.get('show_gifts', True):
             screens.append(('GIFTS', compact(last['gifts']), 'DELIVERED'))
-        if opts.get('show_map', True):
+        if opts.get('show_map', True) and 'lat' in last and 'lon' in last:
             screens.append(('MAP', '', ''))
-        if opts.get('home_enabled', False):
+        if opts.get('home_enabled', False) and 'lat' in last and 'lon' in last:
             lat, lon = opts.get('home_latitude', 0), opts.get('home_longitude', 0)
             km = distance(lat, lon, last)
             unit = opts.get('distance_unit', 'mi')
@@ -312,7 +468,7 @@ class SantaTrackerScreen:
                 screens.append(('FROM HOME', str(round(km if unit == 'km' else km/1.609344)), unit.upper()))
             if opts.get('show_alerts', True) and km <= opts.get('proximity_km', 500):
                 screens.append(('SANTA NEAR', 'HOME', 'LAST SEEN'))
-            future = [row for row in rows if row['arrival'] > timestamp and distance(lat, lon, row) <= opts.get('proximity_km', 500)]
+            future = [row for row in (rows or ([upcoming] if upcoming else [])) if 'arrival' in row and 'lat' in row and 'lon' in row and row['arrival'] > timestamp and distance(lat, lon, row) <= opts.get('proximity_km', 500)]
             if future and source != 'CACHED' and opts.get('show_arrival', True):
                 screens.append(('EST NEAR', clock_text(future[0]['arrival']-timestamp), 'HOME'))
         if not screens:
