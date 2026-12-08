@@ -76,6 +76,24 @@ is eligible outside the normal seasonal window on the scheduled-overrides
 host, but does not take exclusive priority outside the configured override
 day. Live sports or scoring alerts can therefore still delay the preview.
 
+### Force a preview during live sports
+
+Simulation is normally part of idle rotation and can be suppressed by live
+games and scoring alerts. To test immediately on the scheduled-overrides
+host, temporarily enable **Take over display on priority day** and set
+**Priority day of active month** to today's day of the month (in the board
+timezone). Make sure today's month and day are within the configured active
+window. Save and allow approximately five seconds for settings discovery.
+
+The Dashboard rotation priority should report **Scheduled plugin override**.
+If it does not, check that the plugin is enabled, settings were saved, and
+the core is running the scheduled-overrides candidate. For idle rotation,
+set **Show after N other pages** to 1 and check Dashboard rotation sources
+for `plugin:santa-tracker` and its last-displayed timestamp or any retry/error.
+
+After testing, restore the active window (December 1–25), the priority day
+to 24, and the provider to `norad`.
+
 ### Freeze the simulation at a particular time
 
 Set **Simulation speed multiplier** to `0` and adjust **Simulated Christmas
