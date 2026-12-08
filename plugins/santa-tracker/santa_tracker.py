@@ -1,0 +1,347 @@
+"""Native 64x32 seasonal tracker. Rendering is offline; refresh is host scheduled."""
+import json
+import math
+import os
+import tempfile
+import time
+import unicodedata
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+from zoneinfo import ZoneInfo
+
+from universal_led.display import Framebuffer
+
+RED = (245, 65, 60)
+GREEN = (62, 220, 103)
+GOLD = (250, 196, 60)
+WHITE = (228, 235, 245)
+BLUE = (70, 155, 220)
+GOOGLE = 'https://storage.googleapis.com/santa/route-v1/santa_en.json'
+MAX_BYTES = 4 * 1024 * 1024
+MAX_AGE = 600
+DEMO = [
+    (0, 'North Pole', 'Arctic', 84.6, 168, 0),
+    (2, 'Auckland', 'New Zealand', -36.85, 174.76, 120000000),
+    (5, 'Tokyo', 'Japan', 35.68, 139.69, 950000000),
+    (8, 'Singapore', 'Singapore', 1.35, 103.82, 1900000000),
+    (11, 'Dubai', 'UAE', 25.2, 55.27, 2800000000),
+    (14, 'London', 'UK', 51.51, -.13, 3700000000),
+    (17, 'New York', 'USA', 40.71, -74.01, 4800000000),
+    (19, 'Atlanta', 'USA', 33.75, -84.39, 5300000000),
+    (21, 'Los Angeles', 'USA', 34.05, -118.24, 5800000000),
+    (24, 'North Pole', 'Arctic', 84.6, 168, 6200000000),
+]
+
+
+def allowed_url(url, source):
+    parsed = urlsplit(url)
+    host = parsed.hostname or ''
+    return (parsed.scheme == 'https' and parsed.username is None and parsed.password is None
+            and parsed.port in (None, 443) and
+            (host == 'noradsanta.org' or host.endswith('.noradsanta.org')
+             if source == 'norad' else url == GOOGLE))
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def fetch_route(url, source):
+    if not allowed_url(url, source):
+        raise ValueError('Unverified provider host')
+    request = Request(url, headers={'User-Agent': 'ULS-Santa-Tracker/0.1'})
+    with build_opener(NoRedirect()).open(request, timeout=5) as response:
+        raw = response.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError('Oversize route')
+    return json.loads(raw)
+
+
+def parse_route(payload, year):
+    """Validate the historical route schema without treating old data as live."""
+    if not isinstance(payload, dict) or payload.get('switchOff') is True:
+        raise ValueError('Tracker unavailable')
+    destinations = payload.get('destinations')
+    if not isinstance(destinations, list) or not 2 <= len(destinations) <= 10000:
+        raise ValueError('Invalid route')
+    rows = []
+    for row in destinations:
+        arrival = row['arrival']
+        departure = row.get('departure', arrival)
+        if type(arrival) not in (int, float) or type(departure) not in (int, float):
+            raise ValueError('Invalid time')
+        # Some historical feeds use arrival=0 for the initial village.
+        if arrival == 0:
+            arrival = departure
+        if departure == 0:
+            departure = arrival
+        start = datetime.fromtimestamp(arrival / 1000, timezone.utc)
+        stop = datetime.fromtimestamp(departure / 1000, timezone.utc)
+        if (start.year != year or stop.year != year or start.month != 12 or stop.month != 12
+                or not 23 <= start.day <= 26 or not 23 <= stop.day <= 26
+                or stop < start):
+            raise ValueError('Route is not from the current Christmas')
+        lat, lon = row['location']['lat'], row['location']['lng']
+        if (type(lat) not in (int, float) or type(lon) not in (int, float)
+                or not -90 <= lat <= 90 or not -180 <= lon <= 180):
+            raise ValueError('Invalid coordinates')
+        city, region = row['city'], row.get('region', '')
+        gifts = row.get('presentsDelivered')
+        if not isinstance(city, str) or not city.strip() or not isinstance(region, str):
+            raise ValueError('Invalid place')
+        if gifts is not None and (type(gifts) is not int or gifts < 0):
+            raise ValueError('Invalid gift count')
+        rows.append(dict(city=city[:150], region=region[:150], lat=lat, lon=lon,
+                         arrival=arrival/1000, departure=departure/1000, gifts=gifts))
+    if any(b['arrival'] < a['departure'] for a, b in zip(rows, rows[1:])):
+        raise ValueError('Overlapping route')
+    return rows
+
+
+def simulation(year):
+    start = datetime(year, 12, 24, tzinfo=timezone.utc).timestamp()
+    return [dict(city=city, region=region, lat=lat, lon=lon, arrival=start+hour*3600,
+                 departure=start+hour*3600, gifts=gifts)
+            for hour, city, region, lat, lon, gifts in DEMO]
+
+
+def route_state(rows, now):
+    previous = None
+    for row in rows:
+        if now < row['arrival']:
+            return previous, row, False
+        previous = row
+    return previous, None, now >= previous['departure']
+
+
+def distance(lat, lon, stop):
+    a, b = math.radians(lat), math.radians(stop['lat'])
+    dlat, dlon = b-a, math.radians(stop['lon']-lon)
+    h = math.sin(dlat/2)**2 + math.cos(a)*math.cos(b)*math.sin(dlon/2)**2
+    return 6371 * 2 * math.asin(math.sqrt(min(1, max(0, h))))
+
+
+def clean(text):
+    text = unicodedata.normalize('NFKD', str(text)).encode('ascii', 'ignore').decode().upper()
+    return ''.join(c if c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ':" else ' ' for c in text)
+
+
+def line(frame, value, y, color=WHITE, elapsed=0):
+    value = clean(value)
+    if len(value) <= 10:
+        frame.text(value, (64 - max(0, len(value)*6-1))//2, y, color)
+    else:
+        # Smoothly scroll long names with a brief hold and repeat.
+        width = len(value)*6-1
+        x = -min(width-64, max(0, int(elapsed*8)% (width-64+32)-16))
+        frame.text(value, x, y, color)
+
+
+def compact(value):
+    if value >= 1000000000:
+        return f'{value/1000000000:.2f}B'
+    if value >= 1000000:
+        return f'{value/1000000:.1f}M'
+    return str(value)
+
+
+def number_line(frame, text, y, color=WHITE):
+    """The host's font has no decimal point; draw it at the correct baseline."""
+    text = str(text)
+    x = (64 - (len(text)*6-1))//2
+    for i, c in enumerate(text):
+        if c == '.':
+            frame.pixel(x+i*6+2, y+6, color)
+        else:
+            frame.text(c, x+i*6, y, color)
+
+
+def clock_text(seconds):
+    seconds = max(0, int(seconds))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f'{h:02}:{m:02}:{s:02}'
+
+
+# Coarse, original pixel silhouette for a 64x17 world map, not a navigation chart.
+LAND = [
+    (4, 6, 15), (5, 5, 17), (6, 7, 18), (7, 9, 16), (8, 12, 17),
+    (9, 15, 18), (10, 17, 21), (11, 18, 23), (12, 18, 22),
+    (13, 19, 21), (14, 19, 20), (3, 17, 21),
+    (4, 29, 48), (5, 27, 54), (6, 27, 56), (7, 29, 53),
+    (8, 28, 34), (8, 40, 50), (9, 29, 36), (9, 43, 47),
+    (10, 30, 35), (11, 31, 34), (12, 32, 33),
+    (12, 49, 54), (13, 48, 55), (14, 49, 54),
+]
+
+
+class SantaTrackerScreen:
+    def __init__(self):
+        self.settings = {}
+        self.zone = timezone.utc
+        self.cache = None
+
+    def configure(self, settings):
+        self.settings = settings
+
+    def configure_runtime(self, context):
+        self.zone = ZoneInfo(context.get('timezone', 'UTC'))
+        self.cache = Path(context['cache_path'])
+
+    def refresh(self):
+        """Only called by the independent host poller. Atomic last-good cache."""
+        now = datetime.now(self.zone)
+        if not (now.month == 12 and 24 <= now.day <= 25) or self.cache is None:
+            return
+        provider = self.settings.get('provider', 'norad')
+        if provider == 'simulation':
+            return
+        choices = []
+        if provider == 'norad':
+            if self.settings.get('norad_url'):
+                choices.append(('norad', self.settings['norad_url']))
+            if self.settings.get('google_fallback', True):
+                choices.append(('google', GOOGLE))
+        elif provider == 'google':
+            choices.append(('google', GOOGLE))
+        for source, url in choices:
+            try:
+                payload = fetch_route(url, source)
+                rows = parse_route(payload, now.year)
+                self.cache.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile('w', dir=self.cache.parent, delete=False) as f:
+                    tmp = Path(f.name)
+                    try:
+                        json.dump(dict(source=source, url=url, fetched=time.time(), year=now.year,
+                                       rows=rows), f)
+                        f.flush()
+                        os.replace(tmp, self.cache)
+                    finally:
+                        tmp.unlink(missing_ok=True)
+                return
+            except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError):
+                continue
+
+    def snapshot(self, now):
+        if self.cache is None:
+            return None
+        try:
+            if self.cache.stat().st_size > MAX_BYTES:
+                return None
+            snap = json.loads(self.cache.read_text())
+            if snap['year'] != now.year or not 0 <= now.timestamp()-snap['fetched'] <= 86400:
+                return None
+            provider = self.settings.get('provider', 'norad')
+            source = snap['source']
+            if source == 'norad':
+                if provider != 'norad' or snap['url'] != self.settings.get('norad_url'):
+                    return None
+            elif source == 'google':
+                if provider != 'google' and not (provider == 'norad' and self.settings.get('google_fallback', True)):
+                    return None
+            else:
+                return None
+            return snap
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def render(self, now=None):
+        now = now or datetime.now(self.zone)
+        f = Framebuffer(64, 32)
+        opts = self.settings
+        seconds = max(5, opts.get('display_seconds', 15))
+        elapsed = int(now.timestamp()) % seconds
+        mode = opts.get('provider', 'norad')
+        demo = mode == 'simulation'
+        if not demo and (now.month != 12 or now.day < 24):
+            year = now.year + int(now.month == 12 and now.day > 25)
+            christmas = datetime(year, 12, 25, tzinfo=now.tzinfo)
+            remaining = max(0, int((christmas-now).total_seconds()))
+            if not opts.get('show_countdown', True):
+                return self.message('SANTA', 'GET READY', 'CHRISTMAS')
+            line(f, 'CHRISTMAS', 1, RED)
+            days, rem = divmod(remaining, 86400)
+            line(f, f'{days} DAYS', 11, WHITE)
+            line(f, clock_text(rem), 22, GREEN)
+            return f
+        if not demo and now.day > 25:
+            return self.message('SANTA', 'SEE YOU', 'NEXT YEAR')
+        if demo:
+            rows = simulation(now.year)
+            # Accelerated, repeatable demo anchored to the local midnight.
+            passed = now.hour*3600 + now.minute*60 + now.second
+            offset = (opts.get('simulation_hour', 14)*3600 + opts.get('simulation_minute', 0)*60
+                      + passed*opts.get('simulation_speed', 60)) % (25*3600)
+            timestamp = rows[0]['arrival'] + offset
+            source = 'DEMO'
+        else:
+            snap = self.snapshot(now)
+            if snap is None:
+                return self.message('SANTA', 'TRACKER', 'WAIT DATA')
+            rows = snap['rows']
+            age = now.timestamp()-snap['fetched']
+            if age > MAX_AGE:
+                timestamp = snap['fetched']
+                source = 'CACHED'
+            else:
+                timestamp = now.timestamp()
+                source = snap['source'].upper()
+        last, upcoming, complete = route_state(rows, timestamp)
+        if last is None or (last is rows[0] and timestamp < last['departure']):
+            return self.message(source, 'SANTA', 'PREPARING')
+        if complete and opts.get('show_complete', True):
+            if int(now.timestamp())//seconds % 2 or last.get('gifts') is None or not opts.get('show_gifts', True):
+                return self.message(source, 'MERRY', 'CHRISTMAS')
+        screens = []
+        if opts.get('show_location', True):
+            screens.append(('LAST SEEN', last['city'], last['region']))
+        if upcoming and opts.get('show_next', True):
+            screens.append(('NEXT STOP', upcoming['city'], upcoming['region']))
+        if last.get('gifts') is not None and opts.get('show_gifts', True):
+            screens.append(('GIFTS', compact(last['gifts']), 'DELIVERED'))
+        if opts.get('show_map', True):
+            screens.append(('MAP', '', ''))
+        if opts.get('home_enabled', False):
+            lat, lon = opts.get('home_latitude', 0), opts.get('home_longitude', 0)
+            km = distance(lat, lon, last)
+            unit = opts.get('distance_unit', 'mi')
+            if opts.get('show_distance', True):
+                screens.append(('FROM HOME', str(round(km if unit == 'km' else km/1.609344)), unit.upper()))
+            if opts.get('show_alerts', True) and km <= opts.get('proximity_km', 500):
+                screens.append(('SANTA NEAR', 'HOME', 'LAST SEEN'))
+            future = [row for row in rows if row['arrival'] > timestamp and distance(lat, lon, row) <= opts.get('proximity_km', 500)]
+            if future and source != 'CACHED' and opts.get('show_arrival', True):
+                screens.append(('EST NEAR', clock_text(future[0]['arrival']-timestamp), 'HOME'))
+        if not screens:
+            return self.message(source, 'SANTA', 'TRACKER')
+        header, middle, bottom = screens[int(now.timestamp())//seconds % len(screens)]
+        if header == 'MAP':
+            line(f, source, 0, GOLD)
+            for y, x1, x2 in LAND:
+                for x in range(x1, x2+1):
+                    f.pixel(x, y+7, (20, 108, 58))
+            x = round((last['lon']+180)/360*60)+1
+            y = round((90-last['lat'])/180*14)+8
+            for dx, dy in ((0,0),(-1,0),(1,0),(0,-1),(0,1)):
+                f.pixel(x+dx,y+dy,RED)
+            line(f, last['city'], 24, WHITE, elapsed)
+            return f
+        line(f, header, 0, RED, elapsed)
+        if header == 'GIFTS':
+            number_line(f, middle, 8, WHITE)
+        else:
+            line(f, middle, 8, WHITE, elapsed)
+        line(f, bottom, 16, GREEN, elapsed)
+        line(f, source, 24, GOLD)
+        return f
+
+    @staticmethod
+    def message(a, b, c):
+        f = Framebuffer(64, 32)
+        line(f, a, 1, GOLD)
+        line(f, b, 12, RED)
+        line(f, c, 23, GREEN)
+        return f

@@ -1,0 +1,179 @@
+{
+  "fields": {
+    "display_seconds": {
+      "type": "integer",
+      "default": 15,
+      "label": "Seconds per screen",
+      "min": 5,
+      "max": 60
+    },
+    "seasonal_enabled": {
+      "type": "boolean",
+      "default": true,
+      "label": "Automatic seasonal activation"
+    },
+    "active_month": {
+      "type": "integer",
+      "default": 12,
+      "label": "Active month (1\u201312)",
+      "min": 1,
+      "max": 12
+    },
+    "active_start_day": {
+      "type": "integer",
+      "default": 1,
+      "label": "First active day",
+      "min": 1,
+      "max": 31
+    },
+    "active_end_day": {
+      "type": "integer",
+      "default": 25,
+      "label": "Last active day",
+      "min": 1,
+      "max": 31
+    },
+    "override_enabled": {
+      "type": "boolean",
+      "default": true,
+      "label": "Take over display on priority day"
+    },
+    "override_day": {
+      "type": "integer",
+      "default": 24,
+      "label": "Priority day of active month",
+      "min": 1,
+      "max": 31
+    },
+    "background_refresh_seconds": {
+      "type": "integer",
+      "default": 60,
+      "label": "Tracking data refresh (seconds)",
+      "min": 30,
+      "max": 300
+    },
+    "provider": {
+      "type": "string",
+      "default": "norad",
+      "label": "Tracking provider",
+      "choices": [
+        "norad",
+        "google",
+        "simulation"
+      ]
+    },
+    "norad_url": {
+      "type": "string",
+      "default": "",
+      "label": "Verified NORAD route URL (HTTPS)",
+      "description": "Leave empty until a current official data URL is confirmed."
+    },
+    "google_fallback": {
+      "type": "boolean",
+      "default": true,
+      "label": "Try Google route feed if NORAD is unavailable"
+    },
+    "simulation_hour": {
+      "type": "integer",
+      "default": 14,
+      "label": "Simulated Christmas Eve hour",
+      "min": 0,
+      "max": 23
+    },
+    "simulation_minute": {
+      "type": "integer",
+      "default": 0,
+      "label": "Simulated minute",
+      "min": 0,
+      "max": 59
+    },
+    "simulation_speed": {
+      "type": "integer",
+      "default": 60,
+      "label": "Simulation speed multiplier",
+      "min": 0,
+      "max": 3600,
+      "description": "0 holds the configured hour and minute; faster values replay the fictional route."
+    },
+    "show_countdown": {
+      "type": "boolean",
+      "default": true,
+      "label": "Christmas countdown"
+    },
+    "show_location": {
+      "type": "boolean",
+      "default": true,
+      "label": "Last seen"
+    },
+    "show_next": {
+      "type": "boolean",
+      "default": true,
+      "label": "Next destination"
+    },
+    "show_gifts": {
+      "type": "boolean",
+      "default": true,
+      "label": "Gifts delivered"
+    },
+    "show_map": {
+      "type": "boolean",
+      "default": true,
+      "label": "World map"
+    },
+    "show_distance": {
+      "type": "boolean",
+      "default": true,
+      "label": "Distance from home"
+    },
+    "show_arrival": {
+      "type": "boolean",
+      "default": true,
+      "label": "Estimated arrival near home"
+    },
+    "show_alerts": {
+      "type": "boolean",
+      "default": true,
+      "label": "Proximity screen"
+    },
+    "show_complete": {
+      "type": "boolean",
+      "default": true,
+      "label": "Journey complete"
+    },
+    "home_enabled": {
+      "type": "boolean",
+      "default": false,
+      "label": "Enable home location"
+    },
+    "home_latitude": {
+      "type": "number",
+      "default": 0,
+      "label": "Home latitude",
+      "min": -90,
+      "max": 90
+    },
+    "home_longitude": {
+      "type": "number",
+      "default": 0,
+      "label": "Home longitude",
+      "min": -180,
+      "max": 180
+    },
+    "distance_unit": {
+      "type": "string",
+      "default": "mi",
+      "label": "Distance unit",
+      "choices": [
+        "mi",
+        "km"
+      ]
+    },
+    "proximity_km": {
+      "type": "integer",
+      "default": 500,
+      "label": "Proximity alert radius (km)",
+      "min": 1,
+      "max": 5000
+    }
+  }
+}
