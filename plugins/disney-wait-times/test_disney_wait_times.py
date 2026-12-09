@@ -1,4 +1,7 @@
 import unittest
+import tempfile
+from pathlib import Path
+from disney_wait_times import discover_catalog, PARKS, load_cache, save_cache, BASE_CATALOG
 from disney_wait_times import DisneyWaitTimesScreen, parse_live
 
 class DisneyWaitTests(unittest.TestCase):
@@ -12,21 +15,62 @@ class DisneyWaitTests(unittest.TestCase):
         self.assertEqual(parse_live(payload), [("A",10),("B",40)])
         self.assertEqual(parse_live(payload,20), [("A",10)])
 
-    def test_cache_and_offline(self):
-        now=[0]
-        calls=[]
-        def fetch(park):
-            calls.append(park)
-            if len(calls)>1: raise OSError("offline")
-            return {"liveData":[{"entityType":"ATTRACTION","status":"OPERATING","name":"TEST RIDE","queue":{"STANDBY":{"waitTime":20}}}]}
-        screen=DisneyWaitTimesScreen(clock=lambda:now[0],fetch=fetch)
-        self.assertEqual((screen.render().width,screen.render().height),(64,32))
-        self.assertEqual(len(calls),1)
-        now[0]=301
-        screen.render()
-        self.assertEqual(len(calls),2)
-        self.assertEqual(screen._rows,[("TEST RIDE",20)])
-        self.assertTrue(screen._error)
+    def test_discovery_and_legacy_selection(self):
+        extra = "0d8ea921-37b1-4a9a-b8ef-5b45afea847b"
+        catalog = discover_catalog({"destinations":[{"name":"Alton Towers Resort","parks":[{"id":extra,"name":"Alton Towers"}]}]})
+        self.assertIn(extra,catalog)
+        self.assertEqual(catalog["Magic Kingdom"]["id"],PARKS["Magic Kingdom"])
+        screen = DisneyWaitTimesScreen()
+        screen.configure({"park":"EPCOT"})
+        self.assertEqual(screen.selected,["EPCOT"])
+        screen.configure({"park":"EPCOT,"+extra+",EPCOT"})
+        self.assertEqual(screen.selected,["EPCOT",extra])
+
+    def test_background_failure_isolation_and_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            now=[100]
+            calls=[]
+            def fetch(identifier):
+                calls.append(identifier)
+                if identifier == PARKS["EPCOT"] or now[0]>100:
+                    raise OSError("offline")
+                return {"liveData":[{"entityType":"ATTRACTION","status":"OPERATING","name":"TEST RIDE","queue":{"STANDBY":{"waitTime":20}}}]}
+            screen=DisneyWaitTimesScreen(clock=lambda:now[0],fetch=fetch,discover=lambda:{"destinations":[]})
+            screen.configure({"park":"Magic Kingdom,EPCOT"})
+            path=Path(tmp)/"cache.json"
+            screen.configure_runtime({"cache_path":str(path),"appearance":"one"})
+            screen.refresh()
+            self.assertEqual(len(calls),2)
+            snapshot=load_cache(path)
+            self.assertEqual(snapshot["parks"]["Magic Kingdom"]["rows"],[["TEST RIDE",20]])
+            self.assertTrue(snapshot["parks"]["EPCOT"]["error"])
+            now[0]+=301
+            screen.refresh()
+            self.assertEqual(load_cache(path)["parks"]["Magic Kingdom"]["rows"],[["TEST RIDE",20]])
+            screen.render()
+            self.assertEqual(len(calls),4)
+
+    def test_fair_rotation_across_fresh_workers_and_static_wait_pixels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"cache.json"
+            save_cache(path,{"catalog":BASE_CATALOG,"parks":{
+                "Magic Kingdom":{"fetched":100,"rows":[["SEVEN DWARFS MINE TRAIN",45],["SECOND RIDE",50]]},
+                "EPCOT":{"fetched":100,"rows":[["TEST RIDE",20]]}}})
+            def frame(turn,elapsed):
+                screen=DisneyWaitTimesScreen(clock=lambda:100,fetch=lambda _:self.fail("render fetched"))
+                screen.configure({"park":"Magic Kingdom,EPCOT"})
+                screen.configure_runtime({"cache_path":str(path),"appearance":turn,"elapsed":elapsed})
+                return screen.render()
+            first=frame("one",0)
+            later=frame("one",5)
+            self.assertEqual((first.width,first.height),(64,32))
+            self.assertEqual(first.pixels[:9],later.pixels[:9])
+            self.assertEqual(first.pixels[24:],later.pixels[24:])
+            self.assertNotEqual(first.pixels[12:19],later.pixels[12:19])
+            frame("two",0)
+            self.assertEqual(load_cache(path.with_suffix(".rotation.json"))["index"],1)
+            frame("three",0)
+            self.assertEqual(load_cache(path.with_suffix(".rotation.json"))["ride"],["SECOND RIDE",50])
 
 if __name__=="__main__":
     unittest.main()

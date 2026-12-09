@@ -10,10 +10,10 @@
     },
     {
       "id": "disney-wait-times",
-      "name": "Disney Wait Times",
-      "description": "Walt Disney World standby wait times on 64x32",
+      "name": "Theme Park Wait Times",
+      "description": "Worldwide theme park standby waits on 64x32",
       "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/disney-wait-times",
-      "version": "0.2.0"
+      "version": "0.3.0"
     },
     {
       "id": "daily-calendar",

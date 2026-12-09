@@ -10,13 +10,14 @@
     "park": {
       "type": "string",
       "default": "Magic Kingdom",
-      "choices": [
+      "label": "Theme parks",
+      "multi_choices": [
         "Magic Kingdom",
         "EPCOT",
         "Hollywood Studios",
         "Animal Kingdom"
       ],
-      "label": "Park"
+      "description": "Search and select one or more parks. The full provider catalog appears after the first background refresh."
     },
     "refresh_minutes": {
       "type": "integer",
@@ -31,6 +32,13 @@
       "min": 0,
       "max": 300,
       "label": "Maximum wait shown (0 = all)"
+    },
+    "background_refresh_seconds": {
+      "type": "integer",
+      "default": 30,
+      "min": 30,
+      "max": 30,
+      "label": "Background worker interval (seconds)"
     }
   }
 }
