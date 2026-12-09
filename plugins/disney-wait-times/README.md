@@ -4,12 +4,11 @@ Worldwide attraction standby waits via the ThemeParks Wiki REST API. No API
 key required. The plugin ID remains `disney-wait-times` so existing installs,
 enabled state and legacy single-park settings are preserved.
 
-**Requires the companion ULS core feature/theme-park-multi-select branch**
-for searchable multi-park settings and scheduler appearance timing. Do not
-install on an unmodified release: the new schema is not supported there.
+**Requires ULS Core v0.9.8 or later** for searchable multi-park settings
+and scheduler appearance timing. Earlier releases do not support the schema.
 
-1. Install/review this plugin from the dedicated feature branch through Plugin
-   Manager after updating a test board to the companion core branch.
+1. Update ULS Core to v0.9.8 or later. In Plugin Manager, review/install
+   or update this plugin from the official catalog.
 2. Enable it, then wait for the first background refresh and reopen settings.
 3. Search by theme park or resort name, select one or more, and save.
    The original four Disney parks are available before discovery completes.
