@@ -13,7 +13,7 @@
       "name": "Theme Park Wait Times",
       "description": "Worldwide theme park standby waits on 64x32",
       "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/disney-wait-times",
-      "version": "0.3.0"
+      "version": "0.3.1"
     },
     {
       "id": "daily-calendar",

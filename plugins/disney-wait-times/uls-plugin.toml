@@ -1,7 +1,7 @@
 # Native ULS plugin manifest
 id = "disney-wait-times"
 name = "Theme Park Wait Times"
-version = "0.3.0"
+version = "0.3.1"
 api_version = 1
 capabilities = ["screen"]
 entry_point = "disney_wait_times:DisneyWaitTimesScreen"

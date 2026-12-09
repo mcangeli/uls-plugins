@@ -64,13 +64,36 @@ class DisneyWaitTests(unittest.TestCase):
             first=frame("one",0)
             later=frame("one",5)
             self.assertEqual((first.width,first.height),(64,32))
-            self.assertEqual(first.pixels[:9],later.pixels[:9])
+            self.assertNotEqual(first.pixels[:9],later.pixels[:9])
             self.assertEqual(first.pixels[24:],later.pixels[24:])
             self.assertNotEqual(first.pixels[12:19],later.pixels[12:19])
             frame("two",0)
             self.assertEqual(load_cache(path.with_suffix(".rotation.json"))["index"],1)
             frame("three",0)
             self.assertEqual(load_cache(path.with_suffix(".rotation.json"))["ride"],["SECOND RIDE",50])
+
+    def test_park_header_full_name_and_short_name_static(self):
+        from disney_wait_times import GOLD, marquee
+        from universal_led.display import Framebuffer
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"cache.json"
+            for park, full in [("Hollywood Studios", "HOLLYWOOD STUDIOS"), ("EPCOT", "EPCOT")]:
+                save_cache(path, {"catalog": BASE_CATALOG, "parks": {
+                    park: {"fetched":100,"rows":[["TEST RIDE",20]]}}})
+                screen = DisneyWaitTimesScreen(clock=lambda:100)
+                screen.configure({"park":park})
+                screen.configure_runtime({"cache_path":str(path),"appearance":"test","elapsed":0})
+                first = screen.render()
+                screen.elapsed = 11.7
+                last = screen.render()
+                expected = Framebuffer(64,32)
+                marquee(expected, full, 1, 11.7, 12, GOLD)
+                self.assertEqual(last.pixels[:9],expected.pixels[:9])
+                self.assertEqual(first.pixels[24:],last.pixels[24:])
+                if park == "EPCOT":
+                    self.assertEqual(first.pixels[:9],last.pixels[:9])
+                else:
+                    self.assertNotEqual(first.pixels[:9],last.pixels[:9])
 
 if __name__=="__main__":
     unittest.main()

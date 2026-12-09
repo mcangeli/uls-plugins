@@ -1,4 +1,4 @@
-# Theme Park Wait Times for Universal LED Scoreboard (0.3.0)
+# Theme Park Wait Times for Universal LED Scoreboard (0.3.1)
 
 Worldwide attraction standby waits via the ThemeParks Wiki REST API. No API
 key required. The plugin ID remains `disney-wait-times` so existing installs,
@@ -25,9 +25,8 @@ are excluded. The host's existing live-sports priority, alerts and idle fair
 rotation are unchanged.
 
 One attraction appears per plugin appearance, alternating selected parks and
-advancing each park's independent attraction cursor. The park header and
-numeric wait remain stationary; long attraction names traverse the center
-line and short names are centered. The scroll duration follows the host's
+advancing each park's independent attraction cursor. The numeric wait remains stationary; long park and attraction names scroll
+independently on their own lines, and short names are centered. The scroll duration follows the host's
 configured display duration. The plugin does no network work in the frame
 publisher; its cache and rotation state survive one-shot render subprocesses.
 

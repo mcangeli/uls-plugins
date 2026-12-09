@@ -17,7 +17,7 @@ PARKS = {
     "Animal Kingdom": "1c84a229-8862-4648-9c71-378ddd2c7693",
 }
 LABELS = {"Magic Kingdom": "MAGIC KINGDOM", "EPCOT": "EPCOT",
-          "Hollywood Studios": "HOLLYWOOD", "Animal Kingdom": "ANIMAL KINGDOM"}
+          "Hollywood Studios": "HOLLYWOOD STUDIOS", "Animal Kingdom": "ANIMAL KINGDOM"}
 WHITE = (230, 235, 240)
 GOLD = (255, 190, 65)
 GREEN = (100, 220, 145)
@@ -210,12 +210,9 @@ class DisneyWaitTimesScreen:
         entry = entries.get(key, {})
         frame = Framebuffer(64, 32)
         name = catalog.get(key, {}).get("name", key)
-        short = {"Universal Studios Florida": "UNIV FL", "Universal Epic Universe": "EPIC UNIV",
-                 "Universal Islands of Adventure": "ISLANDS", "Universal Studios Hollywood": "UNIV CA",
-                 "Disney California Adventure Park": "DCA", "Disneyland Park": "DISNEYLAND"}
-        label = LABELS.get(key, short.get(name, clean_text(name)))
-        # Park header is fixed; ride name alone scrolls.
-        frame.text(label[:10], 1, 1, GOLD)
+        label = LABELS.get(key, name)
+        # Independent marquees share the appearance duration; wait time stays fixed.
+        marquee(frame, label, 1, self.elapsed, self.duration, GOLD)
         ride = state.get("ride")
         if ride is None:
             message = "OFFLINE" if entry.get("error") else "NO WAITS" if "fetched" in entry else "LOADING"
