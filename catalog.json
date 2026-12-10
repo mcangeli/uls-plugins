@@ -28,6 +28,13 @@
       "description": "Christmas countdown and Santa journey tracker",
       "version": "0.1.1",
       "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/santa-tracker"
+    },
+    {
+      "id": "mlb-lockout-timer",
+      "name": "MLB Lockout Timer",
+      "description": "Elapsed days, hours, minutes and seconds since the 2026 MLB lockout",
+      "version": "0.1.0",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/mlb-lockout-timer"
     }
   ]
 }
