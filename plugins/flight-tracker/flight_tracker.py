@@ -27,6 +27,38 @@ DIM = (95, 120, 145)
 RED = (245, 90, 65)
 LINE = (30, 45, 62)
 
+# 64x20 equirectangular land mask, rasterized from Natural Earth's
+# public-domain 1:110m land polygons (ne_110m_land.geojson).
+# Source: https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson
+# Sample 3x3 points per pixel; land if >=4 are inside the polygon.
+LAND = (39, 77, 66)
+OCEAN = (3, 12, 22)
+RADAR_GRID = (30, 83, 63)
+WORLD_TOP = 6
+WORLD_MAP = (
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000100011111011111111100000000000000000001111000000000000",
+    "0001111111111111111100111100000000111111111111111111111111111111",
+    "0001100111111111001110000000000001101111111111111111111110011000",
+    "0000000000111111111111000000000011111111111111111111111110000000",
+    "0000000000111111111000000000001100011111111111111111111001000000",
+    "0000000000011111110000000000001111111111111111111111110000000000",
+    "0000000000000110000000000000011111111111111011111111100000000000",
+    "0000000000000000100000000000011111111111100001100110000000000000",
+    "0000000000000000001111100000000001111111100000000000100000000000",
+    "0000000000000000001111111000000000111110000000000001000011000000",
+    "0000000000000000001111111000000000111110100000000000000101000000",
+    "0000000000000000000111111000000000111100100000000000111111100000",
+    "0000000000000000000111100000000000011000000000000000111111100000",
+    "0000000000000000000110000000000000000000000000000000000000000000",
+    "0000000000000000000100000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000010000000000000000000111000111111111111000000",
+    "0000001111111111111100000001111111111111111111111111111111111000",
+    "1111111111111111111111111111111111111111111111111111111111111111",
+)
+
+
 # Common marketed flight numbers; actual ATC callsigns can differ (codeshares,
 # regional operators, alphanumeric callsigns). Never guess an unknown prefix.
 IATA = {
@@ -148,7 +180,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def get_json(url):
-    request = Request(url, headers={"User-Agent": "ULS-Flight-Tracker/0.1.0", "Accept": "application/json"})
+    request = Request(url, headers={"User-Agent": "ULS-Flight-Tracker/0.2.0", "Accept": "application/json"})
     with build_opener(NoRedirect()).open(request, timeout=4) as response:
         raw = response.read(MAX_BYTES+1)
     if len(raw) > MAX_BYTES:
@@ -285,6 +317,100 @@ def draw_aircraft(row, channel, stale=False, position=False):
     return frame
 
 
+def bearing_degrees(center, position):
+    """Initial great-circle bearing, north=0 east=90, dateline-safe."""
+    lat1, lon1 = map(math.radians, center)
+    lat2, lon2 = map(math.radians, position)
+    delta = lon2 - lon1
+    return math.degrees(math.atan2(
+        math.sin(delta) * math.cos(lat2),
+        math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(delta)
+    )) % 360
+
+
+def radar_point(center, position, radius):
+    """Azimuthal equidistant projection onto a north-up 27-pixel radar."""
+    distance = distance_nm(center, position)
+    if not 0 < radius or distance > radius + 1e-6:
+        return None
+    angle = math.radians(bearing_degrees(center, position))
+    scale = 13 * distance / radius
+    return 15 + round(scale * math.sin(angle)), 16 - round(scale * math.cos(angle))
+
+
+def world_point(position):
+    """Same equirectangular projection and bounds as the offline land mask."""
+    lat, lon = coords(*position)
+    x = max(0, min(63, int((lon + 180) * 64 / 360)))
+    y = max(0, min(19, int((90 - lat) * 20 / 180)))
+    return x, y + WORLD_TOP
+
+
+def short_label(row, limit=8):
+    return (row["flight"] or row["registration"] or row["key"].replace("~", ""))[:limit]
+
+
+def draw_radar(rows, selected, center, radius, now, freshness, stale=False):
+    """Show all valid nearby observations and highlight the current aircraft."""
+    frame = Framebuffer(64, 32)
+    for y in range(3, 30):
+        for x in range(2, 29):
+            distance = math.hypot(x - 15, y - 16)
+            if abs(distance - 13) <= .55 or abs(distance - 6.5) <= .55:
+                frame.pixel(x, y, RADAR_GRID)
+            elif distance < 13 and (x == 15 or y == 16):
+                frame.pixel(x, y, LINE)
+    tiny(frame, "N", 1, 0, DIM)
+    frame.pixel(15, 16, GREEN)
+    projected = radar_point(center, (selected["lat"], selected["lon"]), radius)
+    for row in rows:
+        if row["key"] == selected["key"]:
+            continue
+        point = radar_point(center, (row["lat"], row["lon"]), radius)
+        if point is not None:
+            frame.pixel(*point, DIM if stale or now - row["observed"] > freshness else CYAN)
+    if projected is not None:
+        x, y = projected
+        # Highlight the same aircraft as its detail page; the short line points
+        # along the reported ground track, not an extrapolated flight path.
+        for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+            frame.pixel(x + dx, y + dy, GOLD)
+        if selected["heading"] is not None:
+            angle = math.radians(selected["heading"])
+            for length in (2, 3):
+                px = x + round(length * math.sin(angle))
+                py = y - round(length * math.cos(angle))
+                if 0 <= px < 31 and 0 <= py < 32:
+                    frame.pixel(px, py, GOLD)
+    for y in range(32):
+        frame.pixel(31, y, LINE)
+    tiny(frame, "CACHED" if stale else "RADAR", 33, 0, GOLD if stale else CYAN)
+    tiny(frame, short_label(selected, 7), 33, 7, WHITE)
+    distance = distance_nm(center, (selected["lat"], selected["lon"]))
+    tiny(frame, f"{distance:.1f}NM", 33, 14, GOLD)
+    tiny(frame, f"R{radius}NM", 33, 20, DIM)
+    tiny(frame, "ADSB.FI", 33, 27, DIM)
+    return frame
+
+
+def draw_world(row, stale=False):
+    """Offline, coarse world overview of one actual reported fix."""
+    frame = Framebuffer(64, 32)
+    tiny(frame, short_label(row, 12), 1, 0, WHITE)
+    tiny(frame, "MAP", 52, 0, CYAN)
+    for y, bits in enumerate(WORLD_MAP):
+        for x, bit in enumerate(bits):
+            frame.pixel(x, y + WORLD_TOP, LAND if bit == "1" else OCEAN)
+    x, y = world_point((row["lat"], row["lon"]))
+    # Wrap horizontally at the date line; clip at the map's polar bounds.
+    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        if WORLD_TOP <= y + dy < WORLD_TOP + len(WORLD_MAP):
+            frame.pixel((x + dx) % 64, y + dy, GOLD)
+    frame.pixel(x, y, WHITE)
+    footer(frame, "CACHED" if stale else "WORLD", GOLD if stale else GREEN)
+    return frame
+
+
 class FlightTrackerScreen:
     def __init__(self, clock=None, fetch=None, sleeper=None):
         self.clock = clock or time.time
@@ -307,6 +433,8 @@ class FlightTrackerScreen:
         self.refresh_seconds = max(30, min(120, int(settings.get("background_refresh_seconds", 30))))
         self.aircraft_seconds = max(3, min(30, int(settings.get("aircraft_seconds", 4))))
         self.show_position = settings.get("show_position", True) is True
+        self.show_map = settings.get("show_map", True) is True
+        self.display_seconds = max(5, min(60, int(settings.get("display_seconds", 16))))
         self.signature = [self.mode, self.zip, self.latitude, self.longitude,
                           self.radius, self.min_alt, self.kind, self.flight]
 
@@ -371,6 +499,9 @@ class FlightTrackerScreen:
                 data = self.fetch(API + path)
                 rows = parse_aircraft(data, self.clock(), **kwargs)
                 entries[channel] = dict(attempt=now, fetched=self.clock(), rows=rows, status="OK")
+                if channel == "nearby":
+                    # Preserve the exact search center with its observation.
+                    entries[channel]["center"] = list(center)
             except HTTPError as exc:
                 entry["status"] = "RATE LIMIT" if exc.code == 429 else "OFFLINE"
                 if exc.code in (400, 401, 403, 404, 429):
@@ -388,7 +519,32 @@ class FlightTrackerScreen:
         except (KeyError, TypeError, ValueError):
             return []
 
-    def rotate(self, rows, channel):
+    def cached_center(self, snapshot, entry):
+        """Upgrade-compatible center lookup; never call the ZIP provider in render."""
+        try:
+            if "center" in entry:
+                return coords(*entry["center"])
+            if not self.zip:
+                return coords(self.latitude, self.longitude)
+            cached = snapshot.get("zip", {})
+            if cached.get("code") == zip_code(self.zip):
+                return coords(cached["lat"], cached["lon"])
+        except (TypeError, ValueError, KeyError):
+            pass
+        return None
+
+    def page_plan(self, channel, has_center=False):
+        pages = ["telemetry"]
+        if channel == "flight" and self.show_position:
+            pages.append("position")
+        if self.show_map and (channel == "flight" or has_center):
+            pages.append("map")
+        # Even short configured appearances can reach each enabled page.
+        seconds = min(self.aircraft_seconds, self.display_seconds / len(pages))
+        page_index = int(self.elapsed // seconds)
+        return pages[page_index % len(pages)], page_index // len(pages)
+
+    def rotate(self, rows, channel, step):
         """Stable selection within a time slice; fair continuation across slots."""
         rows = sorted(rows, key=lambda row: row["key"])
         keys = [row["key"] for row in rows]
@@ -397,9 +553,6 @@ class FlightTrackerScreen:
         if state.get("signature") != self.signature:
             state = {"signature": self.signature}
         cursor = state.get(channel, {})
-        step = int(self.elapsed // self.aircraft_seconds)
-        if channel == "flight" and self.show_position:
-            step //= 2  # keep the same aircraft for its metrics and position pages
         last = cursor.get("key", "")
         if not isinstance(last, str):
             last = ""
@@ -422,11 +575,16 @@ class FlightTrackerScreen:
             entry = entries.get(channel, {})
             rows = self.valid_rows(entry, now)
             if rows:
-                selected = self.rotate(rows, channel)
-                stale = entry.get("status") != "OK" or now-selected["observed"] > self.refresh_seconds+30
-                position = (channel == "flight" and self.show_position
-                            and int(self.elapsed // self.aircraft_seconds) % 2 == 1)
-                return draw_aircraft(selected, channel, stale, position)
+                center = self.cached_center(snapshot, entry) if channel == "nearby" else None
+                page, step = self.page_plan(channel, center is not None)
+                selected = self.rotate(rows, channel, step)
+                freshness = self.refresh_seconds + 30
+                stale = entry.get("status") != "OK" or now-selected["observed"] > freshness
+                if page == "map":
+                    if channel == "nearby":
+                        return draw_radar(rows, selected, center, self.radius, now, freshness, stale)
+                    return draw_world(selected, stale)
+                return draw_aircraft(selected, channel, stale, position=page == "position")
         # No fabricated aircraft or landing status. Distinguish empty from unavailable.
         if now < snapshot.get("retry", 0):
             limited = any(entries.get(channel, {}).get("status") == "RATE LIMIT" for channel in channels)

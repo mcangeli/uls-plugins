@@ -14,7 +14,7 @@
       "max": 30,
       "label": "Seconds per aircraft / page",
       "group": "Display & rotation",
-      "description": "Cycle through aircraft during each scheduled appearance; followed flights can alternate metrics and position. Rotation resumes at the next appearance."
+      "description": "Preferred seconds per aircraft page. Rotate through telemetry and enabled maps/position pages; shorten page time if needed to fit one set into the appearance."
     },
     "mode": {
       "type": "string",
@@ -98,6 +98,13 @@
       "label": "Show followed flight position",
       "group": "Followed flight",
       "description": "Alternate the telemetry screen with reported latitude and longitude. Not a route or arrival estimate."
+    },
+    "show_map": {
+      "type": "boolean",
+      "default": true,
+      "label": "Show flight maps",
+      "group": "Display & rotation",
+      "description": "Alternate details with a north-up nearby radar or an offline world map of the followed flight. No extra API calls."
     }
   }
 }

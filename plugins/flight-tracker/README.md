@@ -1,4 +1,4 @@
-# Flight Tracker (v0.1.0)
+# Flight Tracker (v0.2.0)
 
 An original 64×32 ULS aircraft telemetry screen inspired by the idea of
 area tracking and followed flights. No relationship with TheFlightWall;
@@ -24,6 +24,7 @@ It is an ordinary idle screen, so live sports and scoring alerts still win.
 | Seconds per appearance | 16 seconds by default |
 | Seconds per aircraft / page | 4 seconds by default; rotate within a slot and resume across idle slots |
 | Show followed flight position | On by default; alternate telemetry with live latitude and longitude |
+| Show flight maps | On by default; nearby radar and followed-flight world map |
 
 A US ZIP is optional. For a location outside the US, enter latitude and
 longitude instead. A blank location does not automatically track your IP
@@ -53,6 +54,40 @@ callsign if conversion doesn't find the aircraft. The tracker does not
 claim a flight landed merely because it is no longer observed. Route,
 destination, arrival time, flight progress and delay are **not** provided
 by the live ADS-B feed and are intentionally not estimated here.
+
+## Visual maps (v0.2.0)
+
+The new **Show flight maps** setting is enabled by default and works without
+changing any saved location or flight identifier. Turn it off to return to the
+v0.1.0 detail-only display (the separate position-page setting still applies).
+
+- **Nearby:** detail screen, then a north-up radar plot of all fresh eligible
+  nearby aircraft. The green center pixel is the configured search center,
+  the rings indicate half and full search radius, cyan dots are other aircraft,
+  and the gold cross marks the same aircraft shown on the detail page. Its short
+  pointer shows the reported ground track. The right panel identifies it,
+  gives distance and search radius in nautical miles, and identifies the data
+  provider. Rotation then advances to the next aircraft. Cached observations
+  are marked CACHED; expired positions disappear. Overlapping dots can occur
+  on the 27-pixel radar.
+- **Followed flight:** detail, optional numeric position, then a worldwide
+  land/ocean overview with a white/gold marker at the reported position.
+  The world map is deliberately coarse at 64×20 pixels. Map scale and marker
+  size are not suitable for navigation; no route, trajectory or arrival time
+  is inferred. When a followed flight disappears in combined mode, nearby
+  radar and detail rotation resume.
+
+Both views are rendered entirely offline from the existing cache, with no
+new provider requests. If the configured appearance is too short to fit every
+enabled page, the preferred per-page time is shortened to fit at least one
+set. Older cached ZIP/coordinate observations are supported without another
+geocoding request.
+
+Made with [Natural Earth](https://www.naturalearthdata.com/), public-domain
+[1:110m land polygons](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson).
+The world mask is an offline raster of the polygons in an equirectangular
+projection: 64×20 pixels, a 3×3 sample grid per pixel, marked as land when at
+least four samples fall within land polygons. No map tiles are downloaded.
 
 ## Data source and reliability
 
@@ -85,5 +120,5 @@ python -m unittest discover -s tests -v
 
 The tests use deterministic clocks and synthetic ADS-B observations; they
 make no network requests. The live adsb.fi radius and callsign endpoints
-were checked separately on December 9, 2026 (US Eastern time). Physical Pi
-validation is pending.
+were checked separately on December 9, 2026 (US Eastern time). The owner confirmed both nearby and specific-flight v0.1.0 modes on the
+physical Pi. Physical testing of the v0.2.0 map pages is pending.
