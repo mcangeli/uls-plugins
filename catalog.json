@@ -39,8 +39,8 @@
     {
       "id": "flight-tracker",
       "name": "Flight Tracker",
-      "description": "Nearby aircraft and followed flights with live ADS-B telemetry (adsb.fi)",
-      "version": "0.1.0",
+      "description": "Nearby radar, followed flight maps and live ADS-B telemetry (adsb.fi)",
+      "version": "0.2.0",
       "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/flight-tracker"
     }
   ]
