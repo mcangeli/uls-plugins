@@ -1,0 +1,18 @@
+{
+  "fields": {
+    "display_seconds": {
+      "type": "integer",
+      "default": 12,
+      "label": "Seconds per screen",
+      "min": 5,
+      "max": 60
+    },
+    "lockout_ended_at": {
+      "type": "string",
+      "default": "",
+      "label": "Lockout end time (optional)",
+      "description": "Leave blank while the lockout continues. When officially ended, enter the confirmed ISO 8601 date and time with UTC offset (e.g. YYYY-MM-DDTHH:MM:SS-05:00) to freeze the total duration, or disable the plugin.",
+      "group": "Lockout status"
+    }
+  }
+}
