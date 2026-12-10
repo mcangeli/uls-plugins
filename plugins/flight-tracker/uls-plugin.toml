@@ -1,0 +1,7 @@
+id = "flight-tracker"
+name = "Flight Tracker"
+version = "0.1.0"
+api_version = 1
+capabilities = ["screen"]
+entry_point = "flight_tracker:FlightTrackerScreen"
+description = "Nearby aircraft and followed flights with live ADS-B telemetry (adsb.fi)"

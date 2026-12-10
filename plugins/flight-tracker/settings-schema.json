@@ -1,0 +1,103 @@
+{
+  "fields": {
+    "display_seconds": {
+      "type": "integer",
+      "default": 16,
+      "min": 5,
+      "max": 60,
+      "label": "Seconds per appearance"
+    },
+    "aircraft_seconds": {
+      "type": "integer",
+      "default": 4,
+      "min": 3,
+      "max": 30,
+      "label": "Seconds per aircraft / page",
+      "group": "Display & rotation",
+      "description": "Cycle through aircraft during each scheduled appearance; followed flights can alternate metrics and position. Rotation resumes at the next appearance."
+    },
+    "mode": {
+      "type": "string",
+      "default": "nearby",
+      "choices": [
+        "nearby",
+        "flight",
+        "both"
+      ],
+      "label": "Tracking mode",
+      "group": "Tracking",
+      "description": "Nearby area, specific flight, or both (the followed flight takes priority inside this plugin only)."
+    },
+    "location_zip": {
+      "type": "string",
+      "default": "",
+      "label": "US ZIP code (optional)",
+      "group": "Nearby aircraft",
+      "description": "Use a US ZIP or leave blank and enter coordinates. Only the ZIP is sent to Zippopotam.us; the resolved coordinates are used for the ADS-B search."
+    },
+    "latitude": {
+      "type": "string",
+      "default": "",
+      "label": "Latitude (decimal degrees)",
+      "group": "Nearby aircraft",
+      "description": "Required with longitude when ZIP is blank, e.g. 33.64."
+    },
+    "longitude": {
+      "type": "string",
+      "default": "",
+      "label": "Longitude (decimal degrees)",
+      "group": "Nearby aircraft",
+      "description": "Required with latitude when ZIP is blank, e.g. -84.43."
+    },
+    "radius_nm": {
+      "type": "integer",
+      "default": 15,
+      "min": 1,
+      "max": 100,
+      "label": "Search radius (nautical miles)",
+      "group": "Nearby aircraft"
+    },
+    "min_altitude_ft": {
+      "type": "integer",
+      "default": 500,
+      "min": 0,
+      "max": 60000,
+      "label": "Minimum reported altitude (feet)",
+      "group": "Nearby aircraft",
+      "description": "Filters area traffic; ground and unknown-altitude aircraft are excluded."
+    },
+    "flight_identifier": {
+      "type": "string",
+      "default": "",
+      "label": "Flight number or aircraft registration",
+      "group": "Followed flight",
+      "description": "Enter an ICAO callsign (DAL123), common airline flight number (DL123), or registration when Registration is selected. Exact broadcast matching; codeshares may differ."
+    },
+    "identifier_type": {
+      "type": "string",
+      "default": "callsign",
+      "choices": [
+        "callsign",
+        "registration"
+      ],
+      "label": "Identifier type",
+      "group": "Followed flight"
+    },
+    "background_refresh_seconds": {
+      "type": "integer",
+      "default": 30,
+      "min": 30,
+      "max": 120,
+      "label": "Data refresh (seconds)",
+      "group": "Data source",
+      "description": "Public adsb.fi data for personal, non-commercial use only: https://adsb.fi. Live ADS-B coverage varies; not for navigation."
+    },
+    "show_position": {
+      "type": "boolean",
+      "default": true,
+      "label": "Show followed flight position",
+      "group": "Followed flight",
+      "description": "Alternate the telemetry screen with reported latitude and longitude. Not a route or arrival estimate."
+    }
+  }
+}
