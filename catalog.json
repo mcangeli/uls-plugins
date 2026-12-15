@@ -42,6 +42,13 @@
       "description": "Nearby radar, followed flight maps and live ADS-B telemetry (adsb.fi)",
       "version": "0.2.0",
       "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/flight-tracker"
+    },
+    {
+      "id": "countdowns",
+      "name": "Countdowns",
+      "description": "Count down to your own events on the 64x32 board",
+      "version": "0.1.0",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/countdowns"
     }
   ]
 }
