@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "display_seconds": {
+      "type": "integer",
+      "default": 12,
+      "min": 3,
+      "max": 120,
+      "label": "Display duration"
+    },
+    "countdowns": {
+      "type": "string",
+      "default": "",
+      "label": "Countdown list",
+      "description": "Enter Title @ YYYY-MM-DD HH:MM. Separate entries with |. Omit the time to count down to midnight in the board time zone."
+    }
+  }
+}

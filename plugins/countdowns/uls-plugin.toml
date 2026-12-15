@@ -1,0 +1,7 @@
+id = "countdowns"
+name = "Countdowns"
+version = "0.1.0"
+api_version = 1
+capabilities = ["screen"]
+entry_point = "countdowns:CountdownsScreen"
+description = "Manually configured event countdowns for the LED board"
