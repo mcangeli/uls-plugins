@@ -1,6 +1,8 @@
 # uls-plugins
 Official ULS Plugin Repo
 
+See the [future plugin roadmap](ROADMAP.md) for planned ideas, provider investigations, priorities and acceptance criteria. Proposed plugins are not installable until published in the official catalogs. For Core development, see the [current ULS roadmap](https://github.com/mcangeli/universal-led-scoreboard/blob/main/docs/ROADMAP.md).
+
 ## Plugin-owned previews
 
 Each official plugin includes a **preview.png** (64×32 noninterlaced 8-bit RGB PNG,
