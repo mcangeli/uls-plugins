@@ -3,6 +3,11 @@
 Run: python -m unittest discover -s tests -v
 """
 import json
+import subprocess
+import sys
+import base64
+import struct
+import zlib
 from pathlib import Path
 import re
 import tomllib
@@ -43,6 +48,25 @@ class CatalogConsistencyTests(unittest.TestCase):
                     entry["source"],
                     f"https://github.com/mcangeli/uls-plugins/tree/main/plugins/{plugin_id}",
                 )
+
+    def test_preview_catalog_matches_plugin_assets(self):
+        subprocess.run([sys.executable, str(ROOT / "scripts/build-catalog.py"), "--check"], check=True)
+        document = json.loads((ROOT / "catalog-v2.json").read_text())
+        self.assertEqual(document["schema_version"], 2)
+        self.assertEqual([e["id"] for e in document["plugins"]],
+                         [e["id"] for e in json.loads(CATALOG.read_text())["plugins"]])
+        for entry in document["plugins"]:
+            with self.subTest(plugin=entry["id"]):
+                info = entry["presentation"]
+                png = base64.b64decode(info["png"], validate=True)
+                self.assertEqual(png, (PLUGINS / entry["id"] / "preview.png").read_bytes())
+                self.assertEqual(info["version"], entry["version"])
+                self.assertEqual(struct.unpack(">II", png[16:24]), (64, 32))
+                length = struct.unpack(">I", png[33:37])[0]
+                self.assertEqual(png[37:41], b"IDAT")
+                pixels = zlib.decompress(png[41:41+length])
+                self.assertEqual(len(pixels), 6176)
+                self.assertGreater(len(set(pixels)), 2)
 
 
 if __name__ == "__main__":

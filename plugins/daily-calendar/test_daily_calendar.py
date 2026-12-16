@@ -33,7 +33,7 @@ DTEND:20261021T130000Z
 STATUS:CANCELLED
 END:VEVENT
 END:VCALENDAR"""
-        events = calendar.parse_ics(source)
+        events = calendar.parse_ics(source, now=dt.datetime(2026, 10, 21, 12, tzinfo=dt.timezone.utc).timestamp())
         self.assertEqual(len(events), 2)
         self.assertEqual(events[0]["title"], "Barn Day")
         self.assertEqual(events[1]["title"], "Riding, Lesson")
@@ -43,7 +43,7 @@ END:VCALENDAR"""
 DTSTART:20261021T100000Z
 DTEND:20261021T110000Z
 SUMMARY:Meeting
-END:VEVENT""", "UTC")
+END:VEVENT""", "UTC", now=dt.datetime(2026, 10, 21, 10, tzinfo=dt.timezone.utc).timestamp())
         started = dt.datetime(2026, 10, 21, 10, 30, tzinfo=dt.timezone.utc).timestamp()
         ended = dt.datetime(2026, 10, 21, 11, 0, tzinfo=dt.timezone.utc).timestamp()
         self.assertEqual(len(calendar.active_today(events, started, "UTC")), 1)

@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "plugins": [
+    {
+      "id": "swimming-fish",
+      "name": "Swimming Fish",
+      "description": "Animated 64x32 fish and bubbles",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/swimming-fish",
+      "version": "0.2.0",
+      "presentation": {
+        "category": "Animation",
+        "version": "0.2.0",
+        "label": "Example animation frame",
+        "api_version": 1,
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAAqElEQVR42u3XQQ5AMBAFUEsLiQvYSVzEXRzOzpXcwZomTbRahPrRmeQn/wD/mQ5VFFWnOwQQQAABqemnWTHAtgcYOIHLZsvQ+lGzA8HZWEcXcYCr52ra+73jCAIEhvveNmXdIBnfAbvhSXv8KCAAa0gAAAwogIn6CbwdgrgdeL7Kct9CcVR+B043hNdpAgj4HYC5r+cCwP6YOAEusbwcjobS9s7ACWTOBqBjiTodjYO5AAAAAElFTkSuQmCC"
+      }
+    },
+    {
+      "id": "disney-wait-times",
+      "name": "Theme Park Wait Times",
+      "description": "Worldwide theme park standby waits on 64x32",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/disney-wait-times",
+      "version": "0.3.1",
+      "presentation": {
+        "category": "Entertainment",
+        "version": "0.3.1",
+        "label": "Sample attraction wait",
+        "api_version": 1,
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAA2ElEQVR42u2UwQ3DIAxFs1p36UJdqJP03Esu3aC9Wcgff0waE9L6iwOybOSHPyzLH+p9v5RLRappKmKdMw6ARASpmWOdlgA9FiKRs04gAQ76hbqcxlFTqVSYnutLlopgTrNEgqo8sHsSsVqxmkPmcwNU8wMtRJpAe6DNDgPYcN9WW9VpIOcsAMjgsVb4F+Q0lcdmIwBSqdSv6Pq4yaZcPFn2WIU5sd2XAP58Ban2XWd+e/e9AFhoTSYWAPtu+mc6ANKx/w2QPb+L/UexO8CIR7zNQhP9QrPpA/xJOeNW7ZjCAAAAAElFTkSuQmCC"
+      }
+    },
+    {
+      "id": "daily-calendar",
+      "name": "Daily Calendar",
+      "description": "Today's Google Calendar ICS events on a text-only 64x32 screen",
+      "version": "0.2.2",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/daily-calendar",
+      "presentation": {
+        "category": "Productivity",
+        "version": "0.2.2",
+        "label": "Sample calendar event",
+        "api_version": 1,
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAA6klEQVR42u1WOw6DMAzlkj1JD9FDdOldepIuXZi7d0BClv+klJcgWxYKz8lLHnYspukE9nleqDNQzpEL11caAshwxm3IYALUUNcCrLqC3YTfM1ACdhKQ6ULdCRjVrrf70F4Z7MHm+U1dRSi4vlKGDHnIE7IFMhwKGWVqQ06HBybAOQRegJV3+uHbBKg8sAz4Ww5QQv0KcBKdFyCr0WoGYQ8sKysLf0tfjxCRExbPIyy05+kZnUSc7ZdxEmGDQzOgCqBnshAmSUYBJWQdiD2p4wXI4lbLY1NR4Uto6x344yX2+0nDqkMzUIaxL83t/SRT4dDkAAAAAElFTkSuQmCC"
+      }
+    },
+    {
+      "id": "santa-tracker",
+      "name": "Santa Tracker",
+      "description": "Christmas countdown and Santa journey tracker",
+      "version": "0.1.1",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/santa-tracker",
+      "presentation": {
+        "category": "Seasonal",
+        "version": "0.1.1",
+        "label": "Sample Christmas countdown",
+        "api_version": 1,
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABB0lEQVR42u1USw4DIQj1YE2TnqaX7rK7rmffhYkxgA9UHPvhxUxG5PcESen3cNwuZeVtfcQViEQUijrcc63WykfPHkhAYPAPvNXc1FjW6z+TgPj1JwCaAdiqOiIB0IrOFcCa2ENvbbH/8RbCFdhDwDiFwFyyt1mv5xQIbMTzdZBtXkCf6xAJOQKGDtmLwTgxoNMrWVgBclvDBPjRqQTwnYn6rb7qak4fAuqdGStg9LCqhb6GgDpPLFPIQmDJCAoE/hrXx51s88ImRGedlZ498Tjw72s1WwF7KoU8l8xY+RAAHuvwra+X1SABLKkvrIQnkhkrh0fc20473wCZA2WL+/KDplAgYMAblFNlyxZ26KQAAAAASUVORK5CYII="
+      }
+    },
+    {
+      "id": "mlb-lockout-timer",
+      "name": "MLB Lockout Timer",
+      "description": "Elapsed days, hours, minutes and seconds since the 2026 MLB lockout",
+      "version": "0.1.0",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/mlb-lockout-timer",
+      "presentation": {
+        "category": "Sports",
+        "version": "0.1.0",
+        "label": "Sample elapsed time",
+        "api_version": 1,
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABLElEQVR42t1WMQ7DIAzkQ5m7dOnSj/c5XTJ2aytFRdQ2x5E4BII8WDb2+YhNCCGE+X4Nv7XoqSXaowh7UEvvFOEaUUeZVdllpHkBgaIOgHN7cLkk4l9ASwI4pz8BsoX4huSjKALkR+/3C7Qn4DwDeN5BC2mXyy1kWnL33vhrmi7DSQW99+P2FexNpbvvMzABXFatfVQCZhJhES4G3a2FGAJCr7XsOwMuBLTrGALmTpNArq/MBu6RAPCaaXcnAPacgQBz52i9UQt1+vc9CQH8TNDe7h4UwxA4+XN61PWcX4sASy4k7kktTCCPVa5e6NqidZ0Be2ux1hAwj2EnAhELo1cQMIvAGUEL8VgAvW4AmPNmzrjYNgIrh75pBnK5XAj4zwBuBlD0ihbacgt9ANcSiwxzZ6nRAAAAAElFTkSuQmCC"
+      }
+    },
+    {
+      "id": "flight-tracker",
+      "name": "Flight Tracker",
+      "description": "Nearby radar, followed flight maps and live ADS-B telemetry (adsb.fi)",
+      "version": "0.2.0",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/flight-tracker",
+      "presentation": {
+        "category": "Travel",
+        "version": "0.2.0",
+        "label": "Sample radar (fictional aircraft)",
+        "api_version": 1,
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABl0lEQVR42u1Yu20DMQy9SbyBV7C7NCkzgDdInQ1cZ5+skCFcu0lzfQQIIGgeP8+UZCtABEKQdZTxHn931LIsy+njk+a+Y7c/lPn1ey1Cm7QG9+NRoFcZRyA9z0JAWFeFy/c7e2D3dtzKXB5Qc2CLtQKyniYIcM/kCThWVwGFao7+I4aDyQJkHXkCgbRFHY9df9YqjWuUQBjT+FnSJwQCitjnT611Hn1CQSXALaoSSHrACZ5SEMAyalUt3/BbAuJvUQLhviijuD7igdYc0MuIFhLr10v9SQuE8PDiAyZlAU0SHpyRgDA8QoAT5oPvW/MQAvhBrq8S4DMnoxKOStD+cCO12txuvl/OiFrOA60EHu8B4Qc1nKYgICzKF38pB6YoRAJQeKTqi26J1ryRsuZWAl3exAIWJ6B2hckWN/zC4WK1S+q3EOiBVgLjvkZFSAhkKoH8Nc+IfmAbQj7oVgLdO7L/nniCWwmRuFYS+3dWdyd3r3shJMqtuFczPumN9M2ck6ygB1oJNN6N4rYf5YG+BJAcCN/WNH4Bg0CuOYKJO18AAAAASUVORK5CYII="
+      }
+    },
+    {
+      "id": "countdowns",
+      "name": "Countdowns",
+      "description": "Count down to your own events on the 64x32 board",
+      "version": "0.1.0",
+      "source": "https://github.com/mcangeli/uls-plugins/tree/main/plugins/countdowns",
+      "presentation": {
+        "category": "Productivity",
+        "version": "0.1.0",
+        "label": "Sample event countdown",
+        "api_version": 1,
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAA80lEQVR42u1YUQ7DIAjt8Xbmnmgf+2z/t2SJaQCfgJXYFmIapIo8QSMsyz1oW1+lEUnpHgfXJEQPV+vT3LYeSLC5tfEmPUrN5wNo7pkbgPh3agD4OxAA8fiJALjmUQAGecBwBjS3kOb2EPmmHnHjzQCSkh5N78/O+R/zb8dfRFjrFiGXiLNES7oAYAle2DqyBuZKAMAqfgA8GPgsHh4TAQj2AIklJwZwsAIA+D2gNAgEFeAjbqGkpCT0lAcv+2ZeEfqy7y91aDK7sXsvrnEBAKAIY0rzQF6qTc/7y3LWVN1aCgg9xNZgmAiAssoJnJn1hcfQF7ttB0xX6QdTAAAAAElFTkSuQmCC"
+      }
+    }
+  ]
+}
